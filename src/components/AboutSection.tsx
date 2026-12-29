@@ -40,7 +40,7 @@ function buildStoryStops(name: string, aboutParagraphs: [string, string, string]
       kicker: 'Identitas',
       title: `Perkenalkan, Saya ${name}.`,
       body: aboutParagraphs[0],
-      meta: ['S1 Bisnis Digital', 'STT Terpadu Nurul Fikri'],
+      meta: ['S1 Sistem Informasi', 'STT Terpadu Nurul Fikri'],
       icon: 'user',
       threshold: 0.12,
       side: 'left',
@@ -51,7 +51,7 @@ function buildStoryStops(name: string, aboutParagraphs: [string, string, string]
       kicker: 'Ketertarikan',
       title: 'Teknologi, Bisnis & Solusi Digital.',
       body: aboutParagraphs[1],
-      meta: ['Digital Business', 'Technology', 'UI/UX', 'Web Development'],
+      meta: ['Information Systems', 'Technology', 'UI/UX', 'Web Development'],
       icon: 'compass',
       threshold: 0.36,
       side: 'right',
@@ -72,7 +72,7 @@ function buildStoryStops(name: string, aboutParagraphs: [string, string, string]
       step: '04',
       kicker: 'Fokus Saat Ini',
       title: 'Mengubah Ide Menjadi Karya Nyata.',
-      body: 'Saat ini saya terus mengasah perpaduan pola pikir bisnis digital, pengembangan web modern, dan desain antarmuka agar setiap proyek terasa rapi, relevan, dan berdampak.',
+      body: 'Saat ini saya terus mengasah perpaduan pola pikir sistem informasi, pengembangan web modern, analisis data, dan desain antarmuka agar setiap proyek terasa rapi, relevan, dan berdampak.',
       meta: ['Open to Collaborate', 'Jakarta, Indonesia'],
       icon: 'flame',
       threshold: 0.84,
@@ -297,7 +297,7 @@ export function AboutSection() {
             <span aria-hidden="true" className="text-white/25">
               ·
             </span>
-            <span>S1 Bisnis Digital, STT-NF</span>
+            <span>S1 Sistem Informasi, STT-NF</span>
             <span aria-hidden="true" className="text-white/25">
               ·
             </span>

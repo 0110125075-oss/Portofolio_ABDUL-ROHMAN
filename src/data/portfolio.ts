@@ -113,33 +113,33 @@ export const PROFILE = {
   kicker: 'Hello, welcome to my portfolio',
   headline: 'Building Ideas Into Digital Experiences.',
   heroDescription:
-    'Halo! Saya Abdul Rohman, mahasiswa Bisnis Digital yang memiliki ketertarikan pada teknologi, digital business, creative development, dan pengembangan solusi digital.',
+    'Halo! Saya Abdul Rohman, mahasiswa Sistem Informasi yang memiliki ketertarikan pada teknologi, sistem informasi, digital business, creative development, dan pengembangan solusi digital.',
   location: 'Based in Jakarta, Indonesia',
-  roleLine: 'Digital Business Student',
+  roleLine: 'Information Systems Student',
   focusLine: 'Creative & Technology Enthusiast',
   defaultPortrait: '/assets/aistudio/WhatsApp_Image_2026-12-08_at_11.47.14_9a73f86e.jpeg',
   portraitAlt: 'Foto profil Abdul Rohman',
   aboutParagraphs: [
-    'Perkenalkan, saya Abdul Rohman. Saya merupakan mahasiswa Bisnis Digital di Sekolah Tinggi Teknologi Terpadu Nurul Fikri (STT-NF).',
-    'Saya memiliki ketertarikan terhadap perkembangan teknologi digital, pengembangan bisnis, desain, serta bagaimana teknologi dapat digunakan untuk menciptakan solusi yang memberikan manfaat bagi banyak orang.',
+    'Perkenalkan, saya Abdul Rohman. Saya merupakan mahasiswa Sistem Informasi di Sekolah Tinggi Teknologi Terpadu Nurul Fikri (STT-NF).',
+    'Saya memiliki ketertarikan terhadap perkembangan teknologi digital, sistem informasi, pengembangan bisnis, desain, serta bagaimana teknologi dapat digunakan untuk menciptakan solusi yang memberikan manfaat bagi banyak orang.',
     'Saya senang mempelajari hal-hal baru, bekerja sama dalam tim, mengikuti kegiatan organisasi, dan mengembangkan kemampuan melalui berbagai pengalaman.',
   ],
   facts: [
     { label: 'Nama', value: 'Abdul Rohman' },
-    { label: 'Pendidikan', value: 'S1 Bisnis Digital' },
+    { label: 'Pendidikan', value: 'S1 Sistem Informasi' },
     { label: 'Kampus', value: 'STT Terpadu Nurul Fikri' },
     { label: 'Domisili', value: 'Pluit, Jakarta Utara' },
     { label: 'Hobi', value: 'Renang dan Bulutangkis' },
     {
       label: 'Interest',
-      value: 'Digital Business, Technology, UI/UX, Web Development',
+      value: 'Information Systems, Technology, UI/UX, Web Development',
     },
   ] as ProfileFact[],
   anchorHighlights: [
     { label: 'Domisili', value: 'Jakarta, Indonesia' },
-    { label: 'Program Studi', value: 'S1 Bisnis Digital' },
+    { label: 'Program Studi', value: 'S1 Sistem Informasi' },
     { label: 'Institusi', value: 'STT Terpadu Nurul Fikri' },
-    { label: 'Fokus Karya', value: 'Web, Bisnis & Kreatif' },
+    { label: 'Fokus Karya', value: 'Web, Data & Kreatif' },
   ],
 };
 
@@ -149,9 +149,9 @@ export const EDUCATION: EducationItem[] = [
     period: 'Saat Ini',
     level: 'Universitas',
     institution: 'STT Terpadu Nurul Fikri',
-    program: 'Program Studi S1 Bisnis Digital',
+    program: 'Program Studi S1 Sistem Informasi',
     description:
-      'Mempelajari integrasi strategi bisnis digital, pengembangan teknologi web, UI/UX, pemasaran digital, serta pengelolaan produk berbasis solusi digital.',
+      'Mempelajari integrasi sistem informasi, pengembangan teknologi web, basis data, UI/UX, analisis data, serta pengelolaan solusi digital untuk kebutuhan bisnis.',
   },
   {
     id: 'sma-alhunafa',

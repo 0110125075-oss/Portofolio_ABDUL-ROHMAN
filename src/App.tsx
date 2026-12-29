@@ -36,7 +36,7 @@ const OBSERVED_SECTIONS = [
 
 function EditorialRibbon() {
   const phrase =
-    'Identity · Digital Business · Web Development · UI/UX Design · Motion · ';
+    'Identity · Information Systems · Web Development · UI/UX Design · Motion · ';
   const track = phrase.repeat(4);
 
   return (

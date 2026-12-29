@@ -93,14 +93,32 @@ function sanitizeSnapshot(raw: unknown): PortfolioSnapshot | null {
   if (!raw || typeof raw !== 'object') return null;
   const candidate = raw as Partial<PortfolioSnapshot>;
 
+  const migrateProdi = (text: string) =>
+    text
+      .replace(/S1 Bisnis Digital/g, 'S1 Sistem Informasi')
+      .replace(/mahasiswa Bisnis Digital/g, 'mahasiswa Sistem Informasi')
+      .replace(/Digital Business Student/g, 'Information Systems Student')
+      .replace(
+        /Digital Business, Technology, UI\/UX, Web Development/g,
+        'Information Systems, Technology, UI/UX, Web Development'
+      );
+
   const profileRaw = candidate.profile as Partial<EditableProfile> | undefined;
   const mergedProfile: EditableProfile = {
     ...DEFAULT_PROFILE,
     ...(profileRaw && typeof profileRaw === 'object' ? profileRaw : {}),
+    roleLine:
+      typeof profileRaw?.roleLine === 'string'
+        ? migrateProdi(profileRaw.roleLine)
+        : DEFAULT_PROFILE.roleLine,
+    heroDescription:
+      typeof profileRaw?.heroDescription === 'string'
+        ? migrateProdi(profileRaw.heroDescription)
+        : DEFAULT_PROFILE.heroDescription,
     aboutParagraphs:
       Array.isArray(profileRaw?.aboutParagraphs) && profileRaw.aboutParagraphs.length === 3
         ? [
-            String(profileRaw.aboutParagraphs[0] ?? ''),
+            migrateProdi(String(profileRaw.aboutParagraphs[0] ?? '')),
             String(profileRaw.aboutParagraphs[1] ?? ''),
             String(profileRaw.aboutParagraphs[2] ?? ''),
           ]
@@ -108,14 +126,14 @@ function sanitizeSnapshot(raw: unknown): PortfolioSnapshot | null {
     facts: Array.isArray(profileRaw?.facts) && profileRaw.facts.length > 0
       ? profileRaw.facts.map((f) => ({
           label: String(f?.label ?? ''),
-          value: String(f?.value ?? ''),
+          value: migrateProdi(String(f?.value ?? '')),
         }))
       : DEFAULT_PROFILE.facts.map((f) => ({ ...f })),
     anchorHighlights:
       Array.isArray(profileRaw?.anchorHighlights) && profileRaw.anchorHighlights.length > 0
         ? profileRaw.anchorHighlights.map((h) => ({
             label: String(h?.label ?? ''),
-            value: String(h?.value ?? ''),
+            value: migrateProdi(String(h?.value ?? '')),
           }))
         : DEFAULT_PROFILE.anchorHighlights.map((h) => ({ ...h })),
   };
