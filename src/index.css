@@ -1,0 +1,123 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Outfit", ui-sans-serif, system-ui, sans-serif;
+  --font-editorial: "Playfair Display", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-canvas: #080B14;
+  --color-surface: #101727;
+  --color-card: #151D30;
+  --color-accent: #4263FF;
+  --color-accent-cyan: #00C2FF;
+  --color-accent-crimson: #FF1E3C;
+  --color-ink: #F5F7FF;
+  --color-ink-muted: #A1A9BA;
+  --color-hairline: rgba(255, 255, 255, 0.08);
+}
+
+@layer base {
+  html {
+    background-color: #080B14;
+    color: #F5F7FF;
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    overflow-x: clip;
+  }
+
+  body {
+    background-color: #080B14;
+    color: #F5F7FF;
+    overflow-x: clip;
+    letter-spacing: 0.005em;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+
+  /* Custom subtle dark scrollbar */
+  ::-webkit-scrollbar {
+    width: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #080B14;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgba(161, 169, 186, 0.22);
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(66, 99, 255, 0.55);
+  }
+
+  :focus-visible {
+    outline: 2px solid #00C2FF;
+    outline-offset: 2px;
+  }
+}
+
+/* Marquee animation for subtle editorial ribbon */
+@keyframes marquee-scroll {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.animate-marquee-slow {
+  animation: marquee-scroll 34s linear infinite;
+}
+
+@keyframes gradient-flow {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.animate-gradient-flow {
+  background-size: 220% 220%;
+  animation: gradient-flow 6.5s ease-in-out infinite;
+}
+
+@keyframes heading-sheen {
+  0% {
+    transform: translateX(-120%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(220%) skewX(-18deg);
+  }
+}
+
+.heading-sheen-layer {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(0, 194, 255, 0.28) 45%,
+    rgba(245, 247, 255, 0.45) 50%,
+    rgba(66, 99, 255, 0.28) 55%,
+    transparent 100%
+  );
+  animation: heading-sheen 4.8s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-marquee-slow,
+  .animate-gradient-flow,
+  .heading-sheen-layer {
+    animation: none;
+  }
+}
