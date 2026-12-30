@@ -253,11 +253,17 @@ function CuteSkillSpark({
 }
 
 export function SkillsSection() {
-  const { skills: baseSkills, openEditor } = usePortfolio();
+  const { skills: baseSkills, openEditor, isEditorUnlocked } = usePortfolio();
   const prefersReduced = useReducedMotion();
   const [activeFilter, setActiveFilter] = useState<'all' | SkillCategoryKey>('all');
   const [isEditing, setIsEditing] = useState(false);
   const [customLevels, setCustomLevels] = useState<Record<string, number | null>>({});
+
+  useEffect(() => {
+    if (!isEditorUnlocked && isEditing) {
+      setIsEditing(false);
+    }
+  }, [isEditorUnlocked, isEditing]);
 
   useEffect(() => {
     try {
@@ -359,7 +365,13 @@ export function SkillsSection() {
 
             <button
               type="button"
-              onClick={() => setIsEditing((prev) => !prev)}
+              onClick={() => {
+                if (!isEditorUnlocked) {
+                  openEditor('skills');
+                  return;
+                }
+                setIsEditing((prev) => !prev);
+              }}
               className={`inline-flex min-h-[40px] shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-4 text-xs font-semibold transition-all duration-200 ${
                 isEditing
                   ? 'border-[#00C2FF]/60 bg-[#00C2FF]/15 text-[#00C2FF]'

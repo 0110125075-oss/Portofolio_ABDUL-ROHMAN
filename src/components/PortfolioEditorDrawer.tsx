@@ -3,12 +3,17 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   Briefcase,
   Check,
+  Delete,
   Download,
+  Eye,
+  EyeOff,
   FolderGit2,
   ImagePlus,
+  Lock,
   Pencil,
   Plus,
   RotateCcw,
+  ShieldCheck,
   Sparkles,
   Trash2,
   Upload,
@@ -1266,11 +1271,244 @@ function ProjectsTab({ onToast }: { onToast: (msg: string) => void }) {
   );
 }
 
+const PIN_LENGTH = 6;
+const MAX_ATTEMPTS = 5;
+const COOLDOWN_SECONDS = 30;
+
+function PinLockGate({ onUnlocked }: { onUnlocked: () => void }) {
+  const { verifyAndUnlock } = usePortfolio();
+  const [pin, setPin] = useState('');
+  const [showDigits, setShowDigits] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [shakeKey, setShakeKey] = useState(0);
+  const [attempts, setAttempts] = useState(0);
+  const [cooldownLeft, setCooldownLeft] = useState(0);
+  const [checking, setChecking] = useState(false);
+  const hiddenInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    hiddenInputRef.current?.focus();
+  }, []);
+
+  useEffect(() => {
+    if (cooldownLeft <= 0) return;
+    const timer = window.setInterval(() => {
+      setCooldownLeft((prev) => {
+        if (prev <= 1) {
+          setAttempts(0);
+          setError(null);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [cooldownLeft]);
+
+  const submitPin = async (candidate: string) => {
+    if (checking || cooldownLeft > 0 || candidate.length !== PIN_LENGTH) return;
+    setChecking(true);
+    const ok = await verifyAndUnlock(candidate);
+    setChecking(false);
+
+    if (ok) {
+      setError(null);
+      setPin('');
+      playSoftSwingTick(4);
+      onUnlocked();
+    } else {
+      const nextAttempts = attempts + 1;
+      setAttempts(nextAttempts);
+      setShakeKey((k) => k + 1);
+      setPin('');
+      playSoftSwingTick(0);
+      if (nextAttempts >= MAX_ATTEMPTS) {
+        setCooldownLeft(COOLDOWN_SECONDS);
+        setError(`Terlalu banyak percobaan. Tunggu ${COOLDOWN_SECONDS} detik.`);
+      } else {
+        setError(`PIN salah (${nextAttempts}/${MAX_ATTEMPTS}). Silakan coba lagi.`);
+      }
+      hiddenInputRef.current?.focus();
+    }
+  };
+
+  const handleDigit = (digit: string) => {
+    if (cooldownLeft > 0 || checking || pin.length >= PIN_LENGTH) return;
+    setError(null);
+    playSoftSwingTick(Number(digit) % 5);
+    const next = `${pin}${digit}`;
+    setPin(next);
+    if (next.length === PIN_LENGTH) {
+      void submitPin(next);
+    }
+  };
+
+  const handleBackspace = () => {
+    if (cooldownLeft > 0 || checking || pin.length === 0) return;
+    setError(null);
+    setPin((prev) => prev.slice(0, -1));
+  };
+
+  const handleClear = () => {
+    if (cooldownLeft > 0 || checking) return;
+    setError(null);
+    setPin('');
+    hiddenInputRef.current?.focus();
+  };
+
+  const handleInputChange = (event: ChangeEvent<HTMLInputElement>) => {
+    if (cooldownLeft > 0 || checking) return;
+    const digitsOnly = event.target.value.replace(/\D/g, '').slice(0, PIN_LENGTH);
+    setError(null);
+    setPin(digitsOnly);
+    if (digitsOnly.length === PIN_LENGTH) {
+      void submitPin(digitsOnly);
+    }
+  };
+
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center px-6 py-10 text-center">
+      <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-[#00C2FF]/35 bg-[#00C2FF]/12 text-[#00C2FF] shadow-[0_0_32px_rgba(0,194,255,0.2)]">
+        <ShieldCheck className="h-8 w-8" />
+      </div>
+
+      <h3 className="font-display mt-5 text-xl font-bold text-[#F5F7FF]">
+        Verifikasi PIN Editor
+      </h3>
+      <p className="mt-1.5 max-w-xs text-xs leading-relaxed text-[#A1A9BA]">
+        Masukkan 6 digit PIN keamanan untuk membuka akses edit profil, skill, experience, dan proyek.
+      </p>
+
+      {/* Keyboard-accessible hidden numeric input linked to dot box */}
+      <input
+        ref={hiddenInputRef}
+        type="password"
+        inputMode="numeric"
+        pattern="[0-9]*"
+        maxLength={PIN_LENGTH}
+        value={pin}
+        onChange={handleInputChange}
+        disabled={cooldownLeft > 0 || checking}
+        aria-label="Masukkan 6 digit PIN editor"
+        className="sr-only"
+      />
+
+      {/* Visual PIN dots */}
+      <motion.div
+        key={shakeKey}
+        animate={shakeKey > 0 ? { x: [0, -10, 10, -7, 7, -3, 3, 0] } : undefined}
+        transition={{ duration: 0.42 }}
+        onClick={() => hiddenInputRef.current?.focus()}
+        className="mt-7 flex cursor-text items-center justify-center gap-3"
+      >
+        {Array.from({ length: PIN_LENGTH }).map((_, idx) => {
+          const filled = idx < pin.length;
+          return (
+            <div
+              key={idx}
+              className={`flex h-12 w-10 items-center justify-center rounded-xl border text-base font-bold transition-all duration-150 ${
+                filled
+                  ? 'border-[#00C2FF] bg-[#00C2FF]/15 text-[#F5F7FF] shadow-[0_0_16px_rgba(0,194,255,0.25)]'
+                  : 'border-white/15 bg-[#151D30]/80 text-[#A1A9BA]'
+              }`}
+            >
+              {filled ? (
+                showDigits ? (
+                  <span className="font-mono">{pin[idx]}</span>
+                ) : (
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#00C2FF]" />
+                )
+              ) : null}
+            </div>
+          );
+        })}
+      </motion.div>
+
+      <button
+        type="button"
+        onClick={() => setShowDigits((prev) => !prev)}
+        className="mt-4 inline-flex items-center gap-1.5 text-[11px] font-medium text-[#A1A9BA] transition-colors hover:text-[#F5F7FF]"
+      >
+        {showDigits ? (
+          <>
+            <EyeOff className="h-3.5 w-3.5" />
+            <span>Sembunyikan Angka</span>
+          </>
+        ) : (
+          <>
+            <Eye className="h-3.5 w-3.5" />
+            <span>Lihat Angka</span>
+          </>
+        )}
+      </button>
+
+      <div className="mt-3 min-h-[20px]">
+        {error && (
+          <p role="alert" className="text-xs font-medium text-rose-400">
+            {cooldownLeft > 0
+              ? `Terlalu banyak percobaan. Tunggu ${cooldownLeft} detik.`
+              : error}
+          </p>
+        )}
+      </div>
+
+      {/* Tactile 3×4 numeric keypad */}
+      <div className="mt-5 grid w-full max-w-[264px] grid-cols-3 gap-2.5">
+        {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((digit) => (
+          <motion.button
+            key={digit}
+            type="button"
+            whileTap={{ scale: 0.92 }}
+            disabled={cooldownLeft > 0 || checking}
+            onClick={() => handleDigit(digit)}
+            className="flex h-13 items-center justify-center rounded-2xl border border-white/10 bg-[#151D30]/85 font-display text-lg font-semibold text-[#F5F7FF] transition-colors hover:border-[#00C2FF]/55 hover:bg-[#1A2540] disabled:opacity-45"
+          >
+            {digit}
+          </motion.button>
+        ))}
+
+        <motion.button
+          type="button"
+          whileTap={{ scale: 0.92 }}
+          disabled={cooldownLeft > 0 || checking || pin.length === 0}
+          onClick={handleClear}
+          className="flex h-13 items-center justify-center rounded-2xl border border-white/10 bg-[#101727]/85 text-xs font-semibold text-[#A1A9BA] transition-colors hover:border-white/25 hover:text-[#F5F7FF] disabled:opacity-40"
+        >
+          Clear
+        </motion.button>
+
+        <motion.button
+          type="button"
+          whileTap={{ scale: 0.92 }}
+          disabled={cooldownLeft > 0 || checking}
+          onClick={() => handleDigit('0')}
+          className="flex h-13 items-center justify-center rounded-2xl border border-white/10 bg-[#151D30]/85 font-display text-lg font-semibold text-[#F5F7FF] transition-colors hover:border-[#00C2FF]/55 hover:bg-[#1A2540] disabled:opacity-45"
+        >
+          0
+        </motion.button>
+
+        <motion.button
+          type="button"
+          whileTap={{ scale: 0.92 }}
+          disabled={cooldownLeft > 0 || checking || pin.length === 0}
+          onClick={handleBackspace}
+          aria-label="Hapus satu digit"
+          className="flex h-13 items-center justify-center rounded-2xl border border-white/10 bg-[#101727]/85 text-[#A1A9BA] transition-colors hover:border-white/25 hover:text-[#F5F7FF] disabled:opacity-40"
+        >
+          <Delete className="h-4.5 w-4.5" />
+        </motion.button>
+      </div>
+    </div>
+  );
+}
+
 export function PortfolioEditorDrawer() {
   const {
     editorOpen,
     editorTab,
+    isEditorUnlocked,
     closeEditor,
+    lockEditor,
     setEditorTab,
     hasCustomData,
     storageWarning,
@@ -1374,123 +1612,146 @@ export function PortfolioEditorDrawer() {
                   Tersimpan otomatis di browser ini · Gunakan Ekspor untuk cadangan.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={closeEditor}
-                aria-label="Tutup editor portfolio"
-                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/12 bg-[#151D30] text-[#A1A9BA] transition-colors hover:border-[#00C2FF]/60 hover:text-[#F5F7FF]"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            {/* Backup & Reset toolbar */}
-            <div className="flex flex-wrap items-center gap-2 border-b border-white/8 px-6 py-3">
-              <button
-                type="button"
-                onClick={handleExport}
-                className="inline-flex min-h-[32px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/12 bg-[#151D30]/80 px-3 text-[11px] font-medium text-[#DCE4FF] transition-colors hover:border-[#00C2FF]/50"
-              >
-                <Download className="h-3.5 w-3.5 text-[#00C2FF]" />
-                <span>Ekspor JSON</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => importInputRef.current?.click()}
-                className="inline-flex min-h-[32px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/12 bg-[#151D30]/80 px-3 text-[11px] font-medium text-[#DCE4FF] transition-colors hover:border-[#00C2FF]/50"
-              >
-                <Upload className="h-3.5 w-3.5 text-[#4263FF]" />
-                <span>Impor JSON</span>
-              </button>
-              <input
-                ref={importInputRef}
-                type="file"
-                accept="application/json"
-                onChange={handleImport}
-                className="sr-only"
-              />
-
-              {hasCustomData && (
-                confirmReset ? (
-                  <div className="ml-auto flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        resetAllData();
-                        setConfirmReset(false);
-                        showToast('Semua data kembali ke default');
-                      }}
-                      className="rounded-full bg-rose-500/20 px-3 py-1 text-[11px] font-semibold text-rose-300 hover:bg-rose-500/35"
-                    >
-                      Yakin Reset
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setConfirmReset(false)}
-                      className="text-[11px] text-[#A1A9BA] hover:text-[#F5F7FF]"
-                    >
-                      Batal
-                    </button>
-                  </div>
-                ) : (
+              <div className="flex shrink-0 items-center gap-2">
+                {isEditorUnlocked && (
                   <button
                     type="button"
-                    onClick={() => setConfirmReset(true)}
-                    className="ml-auto inline-flex min-h-[32px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/10 px-3 text-[11px] font-medium text-[#A1A9BA] transition-colors hover:border-rose-400/50 hover:text-rose-300"
+                    onClick={() => {
+                      lockEditor();
+                      showToast('Mode edit dikunci');
+                    }}
+                    aria-label="Kunci mode edit"
+                    title="Kunci Editor"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/12 bg-[#151D30] px-3 text-xs font-medium text-[#A1A9BA] transition-colors hover:border-[#00C2FF]/60 hover:text-[#00C2FF]"
                   >
-                    <RotateCcw className="h-3 w-3" />
-                    <span>Reset</span>
+                    <Lock className="h-3.5 w-3.5" />
+                    <span>Kunci</span>
                   </button>
-                )
-              )}
-            </div>
-
-            {/* Segmented tabs */}
-            <div
-              role="tablist"
-              aria-label="Menu kelola portfolio"
-              className="grid grid-cols-4 gap-1.5 border-b border-white/8 px-6 py-3"
-            >
-              {TABS.map((tab) => {
-                const Icon = tab.icon;
-                const active = editorTab === tab.key;
-                return (
-                  <button
-                    key={tab.key}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => setEditorTab(tab.key)}
-                    className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl text-xs font-semibold transition-all ${
-                      active
-                        ? 'bg-[#4263FF] text-[#F5F7FF] shadow-[0_4px_16px_rgba(66,99,255,0.3)]'
-                        : 'bg-[#151D30]/55 text-[#A1A9BA] hover:text-[#F5F7FF]'
-                    }`}
-                  >
-                    <Icon className="h-3.5 w-3.5 shrink-0" />
-                    <span className="truncate">{tab.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Scrollable content body */}
-            <div className="flex-1 overflow-y-auto px-6 py-5">
-              {storageWarning && (
-                <p
-                  role="alert"
-                  className="mb-4 rounded-xl border border-amber-400/35 bg-amber-400/10 px-3.5 py-2.5 text-xs leading-relaxed text-amber-200"
+                )}
+                <button
+                  type="button"
+                  onClick={closeEditor}
+                  aria-label="Tutup editor portfolio"
+                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/12 bg-[#151D30] text-[#A1A9BA] transition-colors hover:border-[#00C2FF]/60 hover:text-[#F5F7FF]"
                 >
-                  {storageWarning}
-                </p>
-              )}
-
-              {editorTab === 'profile' && <ProfileTab onToast={showToast} />}
-              {editorTab === 'skills' && <SkillsTab onToast={showToast} />}
-              {editorTab === 'experience' && <ExperienceTab onToast={showToast} />}
-              {editorTab === 'projects' && <ProjectsTab onToast={showToast} />}
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
             </div>
+
+            {!isEditorUnlocked ? (
+              <PinLockGate onUnlocked={() => showToast('PIN benar! Mode edit terbuka')} />
+            ) : (
+              <>
+                {/* Backup & Reset toolbar */}
+                <div className="flex flex-wrap items-center gap-2 border-b border-white/8 px-6 py-3">
+                  <button
+                    type="button"
+                    onClick={handleExport}
+                    className="inline-flex min-h-[32px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/12 bg-[#151D30]/80 px-3 text-[11px] font-medium text-[#DCE4FF] transition-colors hover:border-[#00C2FF]/50"
+                  >
+                    <Download className="h-3.5 w-3.5 text-[#00C2FF]" />
+                    <span>Ekspor JSON</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => importInputRef.current?.click()}
+                    className="inline-flex min-h-[32px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/12 bg-[#151D30]/80 px-3 text-[11px] font-medium text-[#DCE4FF] transition-colors hover:border-[#00C2FF]/50"
+                  >
+                    <Upload className="h-3.5 w-3.5 text-[#4263FF]" />
+                    <span>Impor JSON</span>
+                  </button>
+                  <input
+                    ref={importInputRef}
+                    type="file"
+                    accept="application/json"
+                    onChange={handleImport}
+                    className="sr-only"
+                  />
+
+                  {hasCustomData && (
+                    confirmReset ? (
+                      <div className="ml-auto flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            resetAllData();
+                            setConfirmReset(false);
+                            showToast('Semua data kembali ke default');
+                          }}
+                          className="rounded-full bg-rose-500/20 px-3 py-1 text-[11px] font-semibold text-rose-300 hover:bg-rose-500/35"
+                        >
+                          Yakin Reset
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmReset(false)}
+                          className="text-[11px] text-[#A1A9BA] hover:text-[#F5F7FF]"
+                        >
+                          Batal
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmReset(true)}
+                        className="ml-auto inline-flex min-h-[32px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/10 px-3 text-[11px] font-medium text-[#A1A9BA] transition-colors hover:border-rose-400/50 hover:text-rose-300"
+                      >
+                        <RotateCcw className="h-3 w-3" />
+                        <span>Reset</span>
+                      </button>
+                    )
+                  )}
+                </div>
+
+                {/* Segmented tabs */}
+                <div
+                  role="tablist"
+                  aria-label="Menu kelola portfolio"
+                  className="grid grid-cols-4 gap-1.5 border-b border-white/8 px-6 py-3"
+                >
+                  {TABS.map((tab) => {
+                    const Icon = tab.icon;
+                    const active = editorTab === tab.key;
+                    return (
+                      <button
+                        key={tab.key}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => setEditorTab(tab.key)}
+                        className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl text-xs font-semibold transition-all ${
+                          active
+                            ? 'bg-[#4263FF] text-[#F5F7FF] shadow-[0_4px_16px_rgba(66,99,255,0.3)]'
+                            : 'bg-[#151D30]/55 text-[#A1A9BA] hover:text-[#F5F7FF]'
+                        }`}
+                      >
+                        <Icon className="h-3.5 w-3.5 shrink-0" />
+                        <span className="truncate">{tab.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Scrollable content body */}
+                <div className="flex-1 overflow-y-auto px-6 py-5">
+                  {storageWarning && (
+                    <p
+                      role="alert"
+                      className="mb-4 rounded-xl border border-amber-400/35 bg-amber-400/10 px-3.5 py-2.5 text-xs leading-relaxed text-amber-200"
+                    >
+                      {storageWarning}
+                    </p>
+                  )}
+
+                  {editorTab === 'profile' && <ProfileTab onToast={showToast} />}
+                  {editorTab === 'skills' && <SkillsTab onToast={showToast} />}
+                  {editorTab === 'experience' && <ExperienceTab onToast={showToast} />}
+                  {editorTab === 'projects' && <ProjectsTab onToast={showToast} />}
+                </div>
+              </>
+            )}
 
             {/* Subtle save toast inside drawer */}
             <AnimatePresence>
@@ -1520,7 +1781,7 @@ export function PortfolioEditorDrawer() {
  * without adding clutter to the 3-zone navbar.
  */
 export function EditorLauncherButton() {
-  const { openEditor } = usePortfolio();
+  const { openEditor, isEditorUnlocked } = usePortfolio();
 
   return (
     <motion.button
@@ -1531,7 +1792,11 @@ export function EditorLauncherButton() {
       aria-label="Kelola dan edit portfolio"
       className="fixed right-5 bottom-5 z-40 inline-flex min-h-[46px] items-center gap-2 rounded-full border border-[#00C2FF]/40 bg-[#0B101D]/88 px-4 text-xs font-semibold text-[#F5F7FF] shadow-[0_12px_36px_rgba(0,0,0,0.55),0_0_24px_rgba(0,194,255,0.18)] backdrop-blur-xl transition-colors hover:border-[#00C2FF] hover:bg-[#101727]"
     >
-      <Pencil className="h-3.5 w-3.5 text-[#00C2FF]" />
+      {isEditorUnlocked ? (
+        <Pencil className="h-3.5 w-3.5 text-[#00C2FF]" />
+      ) : (
+        <Lock className="h-3.5 w-3.5 text-[#00C2FF]" />
+      )}
       <span>Kelola</span>
     </motion.button>
   );

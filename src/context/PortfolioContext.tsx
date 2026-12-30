@@ -45,8 +45,31 @@ export interface PortfolioSnapshot {
 }
 
 const STUDIO_STORAGE_KEY = 'ar_portfolio_studio_v1';
+const EDITOR_UNLOCK_SESSION_KEY = 'ar_portfolio_editor_unlocked_v1';
+const EDITOR_PIN_SALT = 'ar_pin_salt_v1';
+const EDITOR_PIN_HASH = 'bc52164e13e190550fc64231366fac8b464ef66869e3a0324785076e75ca6b77';
 const DEFAULT_COVER_IMAGE =
   '/assets/aistudio/WhatsApp_Image_2026-12-29_at_20.52.50_90edcc08.jpeg';
+
+async function hashPin(pin: string): Promise<string> {
+  const payload = `${EDITOR_PIN_SALT}:${pin}`;
+  if (typeof crypto !== 'undefined' && crypto.subtle) {
+    const encoded = new TextEncoder().encode(payload);
+    const buffer = await crypto.subtle.digest('SHA-256', encoded);
+    return Array.from(new Uint8Array(buffer))
+      .map((byte) => byte.toString(16).padStart(2, '0'))
+      .join('');
+  }
+  return '';
+}
+
+function loadInitialUnlockState(): boolean {
+  try {
+    return sessionStorage.getItem(EDITOR_UNLOCK_SESSION_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
 
 const DEFAULT_PROFILE: EditableProfile = {
   initials: PROFILE.initials,
@@ -189,10 +212,13 @@ export interface PortfolioContextValue {
   editorOpen: boolean;
   editorTab: EditorTab;
   editingItemId: string | null;
+  isEditorUnlocked: boolean;
   openEditor: (tab?: EditorTab, itemId?: string | null) => void;
   closeEditor: () => void;
   setEditorTab: (tab: EditorTab) => void;
   clearEditingItem: () => void;
+  verifyAndUnlock: (pin: string) => Promise<boolean>;
+  lockEditor: () => void;
   updateProfile: (patch: Partial<EditableProfile>) => void;
   addSkill: (input: Omit<SkillItem, 'id'>) => void;
   updateSkill: (id: string, patch: Partial<Omit<SkillItem, 'id'>>) => void;
@@ -223,6 +249,9 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
   const [editorOpen, setEditorOpen] = useState(false);
   const [editorTab, setEditorTab] = useState<EditorTab>('profile');
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
+  const [isEditorUnlocked, setIsEditorUnlocked] = useState<boolean>(() =>
+    loadInitialUnlockState()
+  );
 
   const persistSnapshot = useCallback((next: PortfolioSnapshot) => {
     setSnapshot(next);
@@ -254,6 +283,32 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
 
   const clearEditingItem = useCallback(() => {
     setEditingItemId(null);
+  }, []);
+
+  const verifyAndUnlock = useCallback(async (pin: string): Promise<boolean> => {
+    const clean = pin.trim();
+    if (!/^\d{6}$/.test(clean)) return false;
+    const digest = await hashPin(clean);
+    const valid = digest === EDITOR_PIN_HASH;
+    if (valid) {
+      setIsEditorUnlocked(true);
+      try {
+        sessionStorage.setItem(EDITOR_UNLOCK_SESSION_KEY, '1');
+      } catch {
+        // Ignore session storage errors
+      }
+    }
+    return valid;
+  }, []);
+
+  const lockEditor = useCallback(() => {
+    setIsEditorUnlocked(false);
+    setEditingItemId(null);
+    try {
+      sessionStorage.removeItem(EDITOR_UNLOCK_SESSION_KEY);
+    } catch {
+      // Ignore session storage errors
+    }
   }, []);
 
   const updateProfile = useCallback(
@@ -410,10 +465,13 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
         editorOpen,
         editorTab,
         editingItemId,
+        isEditorUnlocked,
         openEditor,
         closeEditor,
         setEditorTab,
         clearEditingItem,
+        verifyAndUnlock,
+        lockEditor,
         updateProfile,
         addSkill,
         updateSkill,

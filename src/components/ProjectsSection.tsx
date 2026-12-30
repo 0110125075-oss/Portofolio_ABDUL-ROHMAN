@@ -19,7 +19,7 @@ import { AnimatedSectionHeading } from './AnimatedHeading';
 const PROJECT_IMAGES_STORAGE_KEY = 'ar_portfolio_project_images_v1';
 
 export function ProjectsSection() {
-  const { projects, openEditor } = usePortfolio();
+  const { projects, openEditor, isEditorUnlocked } = usePortfolio();
   const [selectedProject, setSelectedProject] = useState<ProjectItem | null>(null);
   const [customImages, setCustomImages] = useState<Record<string, string>>({});
   const [viewMode, setViewMode] = useState<'grid' | 'index'>('grid');
@@ -355,13 +355,15 @@ export function ProjectsSection() {
                       <Pencil className="h-3.5 w-3.5 text-[#00C2FF]" />
                       <span>Edit Proyek</span>
                     </button>
-                    <label
-                      htmlFor={`modal-swap-${selectedProject.id}`}
-                      className="inline-flex min-h-[34px] cursor-pointer shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/18 bg-[#080B14]/80 px-3 text-xs font-medium text-[#F5F7FF] backdrop-blur-md transition-colors hover:border-[#00C2FF]/60"
-                    >
-                      <ImagePlus className="h-3.5 w-3.5 text-[#00C2FF]" />
-                      <span>Ganti Thumbnail</span>
-                    </label>
+                    {isEditorUnlocked && (
+                      <label
+                        htmlFor={`modal-swap-${selectedProject.id}`}
+                        className="inline-flex min-h-[34px] cursor-pointer shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/18 bg-[#080B14]/80 px-3 text-xs font-medium text-[#F5F7FF] backdrop-blur-md transition-colors hover:border-[#00C2FF]/60"
+                      >
+                        <ImagePlus className="h-3.5 w-3.5 text-[#00C2FF]" />
+                        <span>Ganti Thumbnail</span>
+                      </label>
+                    )}
                   </div>
                   <input
                     id={`modal-swap-${selectedProject.id}`}

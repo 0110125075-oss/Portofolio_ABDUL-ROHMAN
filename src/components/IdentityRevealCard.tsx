@@ -301,7 +301,7 @@ function MilesMoralesMaskArtwork() {
 }
 
 export function IdentityRevealCard() {
-  const { profile } = usePortfolio();
+  const { profile, isEditorUnlocked, openEditor } = usePortfolio();
   const cardRef = useRef<HTMLDivElement>(null);
   const portraitInputRef = useRef<HTMLInputElement>(null);
   const maskInputRef = useRef<HTMLInputElement>(null);
@@ -610,51 +610,64 @@ export function IdentityRevealCard() {
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 border-t border-white/10 pt-2.5">
-            <label
-              htmlFor="hero-photo-upload"
-              className="inline-flex min-h-[34px] cursor-pointer shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/18 bg-[#080B14]/85 px-3 text-xs font-medium text-[#F5F7FF] backdrop-blur-md transition-colors hover:border-[#00C2FF]/60 hover:bg-[#101727]"
-            >
-              <Camera className="h-3.5 w-3.5 text-[#00C2FF]" />
-              <span>Ganti Foto</span>
-            </label>
-            <input
-              ref={portraitInputRef}
-              id="hero-photo-upload"
-              type="file"
-              accept="image/*"
-              onChange={handlePortraitChange}
-              className="sr-only"
-            />
+          {isEditorUnlocked && (
+            <div className="flex flex-wrap items-center gap-2 border-t border-white/10 pt-2.5">
+              <label
+                htmlFor="hero-photo-upload"
+                className="inline-flex min-h-[34px] cursor-pointer shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/18 bg-[#080B14]/85 px-3 text-xs font-medium text-[#F5F7FF] backdrop-blur-md transition-colors hover:border-[#00C2FF]/60 hover:bg-[#101727]"
+              >
+                <Camera className="h-3.5 w-3.5 text-[#00C2FF]" />
+                <span>Ganti Foto</span>
+              </label>
+              <input
+                ref={portraitInputRef}
+                id="hero-photo-upload"
+                type="file"
+                accept="image/*"
+                onChange={handlePortraitChange}
+                className="sr-only"
+              />
 
-            <label
-              htmlFor="hero-mask-upload"
-              className="inline-flex min-h-[34px] cursor-pointer shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/14 bg-[#080B14]/75 px-3 text-xs font-medium text-[#A1A9BA] backdrop-blur-md transition-colors hover:border-[#FF1E3C]/60 hover:text-[#F5F7FF]"
-            >
-              <Shield className="h-3.5 w-3.5 text-[#FF334E]" />
-              <span>Masker</span>
-            </label>
-            <input
-              ref={maskInputRef}
-              id="hero-mask-upload"
-              type="file"
-              accept="image/*"
-              onChange={handleMaskChange}
-              className="sr-only"
-            />
+              <label
+                htmlFor="hero-mask-upload"
+                className="inline-flex min-h-[34px] cursor-pointer shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/14 bg-[#080B14]/75 px-3 text-xs font-medium text-[#A1A9BA] backdrop-blur-md transition-colors hover:border-[#FF1E3C]/60 hover:text-[#F5F7FF]"
+              >
+                <Shield className="h-3.5 w-3.5 text-[#FF334E]" />
+                <span>Masker</span>
+              </label>
+              <input
+                ref={maskInputRef}
+                id="hero-mask-upload"
+                type="file"
+                accept="image/*"
+                onChange={handleMaskChange}
+                className="sr-only"
+              />
 
-            {(isCustomPortrait || customMaskSrc) && (
+              {(isCustomPortrait || customMaskSrc) && (
+                <button
+                  type="button"
+                  onClick={handleResetAll}
+                  aria-label="Reset foto dan masker ke default"
+                  title="Reset default"
+                  className="ml-auto inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/12 bg-[#080B14]/80 text-[#A1A9BA] transition-colors hover:border-white/30 hover:text-[#F5F7FF]"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+          )}
+          {!isEditorUnlocked && (
+            <div className="flex items-center border-t border-white/10 pt-2">
               <button
                 type="button"
-                onClick={handleResetAll}
-                aria-label="Reset foto dan masker ke default"
-                title="Reset default"
-                className="ml-auto inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/12 bg-[#080B14]/80 text-[#A1A9BA] transition-colors hover:border-white/30 hover:text-[#F5F7FF]"
+                onClick={() => openEditor('profile')}
+                className="text-[11px] font-medium text-[#A1A9BA] transition-colors hover:text-[#00C2FF]"
               >
-                <RotateCcw className="h-3.5 w-3.5" />
+                Buka PIN untuk ganti foto
               </button>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       </motion.div>
 
