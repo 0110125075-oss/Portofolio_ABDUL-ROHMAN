@@ -7,6 +7,12 @@ import {
   useState,
 } from 'react';
 import {
+  CERTIFICATES,
+  CertificateItem,
+  CONTACT_INFO,
+  ContactInfoItem,
+  EDUCATION,
+  EducationItem,
   EXPERIENCES,
   ExperienceItem,
   INITIAL_SKILLS,
@@ -17,7 +23,7 @@ import {
   SkillItem,
 } from '../data/portfolio';
 
-export type EditorTab = 'profile' | 'skills' | 'experience' | 'projects';
+export type EditorTab = 'profile' | 'skills' | 'experience' | 'projects' | 'more';
 
 export interface EditableProfile {
   initials: string;
@@ -29,6 +35,7 @@ export interface EditableProfile {
   roleLine: string;
   focusLine: string;
   defaultPortrait: string;
+  cvPortrait: string;
   portraitAlt: string;
   coverImage: string;
   aboutParagraphs: [string, string, string];
@@ -42,6 +49,10 @@ export interface PortfolioSnapshot {
   skills: SkillItem[];
   experiences: ExperienceItem[];
   projects: ProjectItem[];
+  education: EducationItem[];
+  certificates: CertificateItem[];
+  contacts: ContactInfoItem[];
+  lastUpdatedAt?: string;
 }
 
 const STUDIO_STORAGE_KEY = 'ar_portfolio_studio_v1';
@@ -50,6 +61,7 @@ const EDITOR_PIN_SALT = 'ar_pin_salt_v1';
 const EDITOR_PIN_HASH = 'bc52164e13e190550fc64231366fac8b464ef66869e3a0324785076e75ca6b77';
 const DEFAULT_COVER_IMAGE =
   '/assets/aistudio/WhatsApp_Image_2026-12-29_at_20.52.50_90edcc08.jpeg';
+const DEFAULT_CV_PORTRAIT = '/assets/cv_portrait.jpg';
 
 async function hashPin(pin: string): Promise<string> {
   const payload = `${EDITOR_PIN_SALT}:${pin}`;
@@ -63,14 +75,6 @@ async function hashPin(pin: string): Promise<string> {
   return '';
 }
 
-function loadInitialUnlockState(): boolean {
-  try {
-    return sessionStorage.getItem(EDITOR_UNLOCK_SESSION_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
 const DEFAULT_PROFILE: EditableProfile = {
   initials: PROFILE.initials,
   name: PROFILE.name,
@@ -81,6 +85,7 @@ const DEFAULT_PROFILE: EditableProfile = {
   roleLine: PROFILE.roleLine,
   focusLine: PROFILE.focusLine,
   defaultPortrait: PROFILE.defaultPortrait,
+  cvPortrait: DEFAULT_CV_PORTRAIT,
   portraitAlt: PROFILE.portraitAlt,
   coverImage: DEFAULT_COVER_IMAGE,
   aboutParagraphs: [
@@ -93,7 +98,7 @@ const DEFAULT_PROFILE: EditableProfile = {
 };
 
 const DEFAULT_SNAPSHOT: PortfolioSnapshot = {
-  version: 1,
+  version: 2,
   profile: DEFAULT_PROFILE,
   skills: INITIAL_SKILLS.map((s) => ({ ...s })),
   experiences: EXPERIENCES.map((e) => ({ ...e })),
@@ -102,6 +107,9 @@ const DEFAULT_SNAPSHOT: PortfolioSnapshot = {
     highlights: [...p.highlights],
     technologies: [...p.technologies],
   })),
+  education: EDUCATION.map((e) => ({ ...e })),
+  certificates: CERTIFICATES.map((c) => ({ ...c })),
+  contacts: CONTACT_INFO.map((c) => ({ ...c })),
 };
 
 function makeId(prefix: string): string {
@@ -182,12 +190,43 @@ function sanitizeSnapshot(raw: unknown): PortfolioSnapshot | null {
         }))
     : DEFAULT_SNAPSHOT.projects;
 
+  const education = Array.isArray(candidate.education)
+    ? candidate.education.filter((e): e is EducationItem =>
+        Boolean(e && e.id && e.institution)
+      )
+    : DEFAULT_SNAPSHOT.education;
+
+  const certificates = Array.isArray(candidate.certificates)
+    ? candidate.certificates.filter((c): c is CertificateItem =>
+        Boolean(c && c.id && c.title)
+      )
+    : DEFAULT_SNAPSHOT.certificates;
+
+  const contacts = Array.isArray(candidate.contacts)
+    ? candidate.contacts.filter((c): c is ContactInfoItem =>
+        Boolean(c && c.id && c.label)
+      )
+    : DEFAULT_SNAPSHOT.contacts;
+
   return {
-    version: 1,
-    profile: mergedProfile,
+    version: 2,
+    profile: {
+      ...mergedProfile,
+      cvPortrait:
+        typeof profileRaw?.cvPortrait === 'string' && profileRaw.cvPortrait.trim()
+          ? profileRaw.cvPortrait
+          : DEFAULT_CV_PORTRAIT,
+    },
     skills,
     experiences,
     projects,
+    education,
+    certificates,
+    contacts,
+    lastUpdatedAt:
+      typeof candidate.lastUpdatedAt === 'string'
+        ? candidate.lastUpdatedAt
+        : undefined,
   };
 }
 
@@ -207,6 +246,10 @@ export interface PortfolioContextValue {
   skills: SkillItem[];
   experiences: ExperienceItem[];
   projects: ProjectItem[];
+  education: EducationItem[];
+  certificates: CertificateItem[];
+  contacts: ContactInfoItem[];
+  lastUpdatedAt: string | null;
   hasCustomData: boolean;
   storageWarning: string | null;
   editorOpen: boolean;
@@ -229,6 +272,13 @@ export interface PortfolioContextValue {
   addProject: (input: Omit<ProjectItem, 'id' | 'number'>) => void;
   updateProject: (id: string, patch: Partial<Omit<ProjectItem, 'id'>>) => void;
   deleteProject: (id: string) => void;
+  addEducation: (input: Omit<EducationItem, 'id'>) => void;
+  updateEducation: (id: string, patch: Partial<Omit<EducationItem, 'id'>>) => void;
+  deleteEducation: (id: string) => void;
+  addCertificate: (input: Omit<CertificateItem, 'id'>) => void;
+  updateCertificate: (id: string, patch: Partial<Omit<CertificateItem, 'id'>>) => void;
+  deleteCertificate: (id: string) => void;
+  updateContact: (id: ContactInfoItem['id'], patch: Partial<Omit<ContactInfoItem, 'id'>>) => void;
   resetAllData: () => void;
   exportBackupJson: () => string;
   importBackupJson: (jsonText: string) => { ok: boolean; error?: string };
@@ -249,15 +299,26 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
   const [editorOpen, setEditorOpen] = useState(false);
   const [editorTab, setEditorTab] = useState<EditorTab>('profile');
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
-  const [isEditorUnlocked, setIsEditorUnlocked] = useState<boolean>(() =>
-    loadInitialUnlockState()
-  );
+  const [isEditorUnlocked, setIsEditorUnlocked] = useState<boolean>(false);
+
+  // Clear any legacy session unlock flag so PIN is always required on fresh visits
+  useEffect(() => {
+    try {
+      sessionStorage.removeItem(EDITOR_UNLOCK_SESSION_KEY);
+    } catch {
+      // Ignore session storage errors
+    }
+  }, []);
 
   const persistSnapshot = useCallback((next: PortfolioSnapshot) => {
-    setSnapshot(next);
+    const stamped: PortfolioSnapshot = {
+      ...next,
+      lastUpdatedAt: new Date().toISOString(),
+    };
+    setSnapshot(stamped);
     setHasCustomData(true);
     try {
-      localStorage.setItem(STUDIO_STORAGE_KEY, JSON.stringify(next));
+      localStorage.setItem(STUDIO_STORAGE_KEY, JSON.stringify(stamped));
       setStorageWarning(null);
     } catch {
       setStorageWarning(
@@ -273,12 +334,14 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
   const openEditor = useCallback((tab: EditorTab = 'profile', itemId: string | null = null) => {
     setEditorTab(tab);
     setEditingItemId(itemId);
+    setIsEditorUnlocked(false);
     setEditorOpen(true);
   }, []);
 
   const closeEditor = useCallback(() => {
     setEditorOpen(false);
     setEditingItemId(null);
+    setIsEditorUnlocked(false);
   }, []);
 
   const clearEditingItem = useCallback(() => {
@@ -292,11 +355,6 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
     const valid = digest === EDITOR_PIN_HASH;
     if (valid) {
       setIsEditorUnlocked(true);
-      try {
-        sessionStorage.setItem(EDITOR_UNLOCK_SESSION_KEY, '1');
-      } catch {
-        // Ignore session storage errors
-      }
     }
     return valid;
   }, []);
@@ -421,6 +479,80 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
     [persistSnapshot, snapshot]
   );
 
+  const addEducation = useCallback(
+    (input: Omit<EducationItem, 'id'>) => {
+      const nextEdu: EducationItem = { ...input, id: makeId('edu') };
+      persistSnapshot({
+        ...snapshot,
+        education: [nextEdu, ...snapshot.education],
+      });
+    },
+    [persistSnapshot, snapshot]
+  );
+
+  const updateEducation = useCallback(
+    (id: string, patch: Partial<Omit<EducationItem, 'id'>>) => {
+      persistSnapshot({
+        ...snapshot,
+        education: snapshot.education.map((e) => (e.id === id ? { ...e, ...patch } : e)),
+      });
+    },
+    [persistSnapshot, snapshot]
+  );
+
+  const deleteEducation = useCallback(
+    (id: string) => {
+      persistSnapshot({
+        ...snapshot,
+        education: snapshot.education.filter((e) => e.id !== id),
+      });
+    },
+    [persistSnapshot, snapshot]
+  );
+
+  const addCertificate = useCallback(
+    (input: Omit<CertificateItem, 'id'>) => {
+      const nextCert: CertificateItem = { ...input, id: makeId('cert') };
+      persistSnapshot({
+        ...snapshot,
+        certificates: [nextCert, ...snapshot.certificates],
+      });
+    },
+    [persistSnapshot, snapshot]
+  );
+
+  const updateCertificate = useCallback(
+    (id: string, patch: Partial<Omit<CertificateItem, 'id'>>) => {
+      persistSnapshot({
+        ...snapshot,
+        certificates: snapshot.certificates.map((c) =>
+          c.id === id ? { ...c, ...patch } : c
+        ),
+      });
+    },
+    [persistSnapshot, snapshot]
+  );
+
+  const deleteCertificate = useCallback(
+    (id: string) => {
+      persistSnapshot({
+        ...snapshot,
+        certificates: snapshot.certificates.filter((c) => c.id !== id),
+      });
+    },
+    [persistSnapshot, snapshot]
+  );
+
+  const updateContact = useCallback(
+    (id: ContactInfoItem['id'], patch: Partial<Omit<ContactInfoItem, 'id'>>) => {
+      persistSnapshot({
+        ...snapshot,
+        contacts: snapshot.contacts.map((c) => (c.id === id ? { ...c, ...patch } : c)),
+      });
+    },
+    [persistSnapshot, snapshot]
+  );
+
   const resetAllData = useCallback(() => {
     setSnapshot(DEFAULT_SNAPSHOT);
     setHasCustomData(false);
@@ -460,6 +592,10 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
         skills: snapshot.skills,
         experiences: snapshot.experiences,
         projects: snapshot.projects,
+        education: snapshot.education,
+        certificates: snapshot.certificates,
+        contacts: snapshot.contacts,
+        lastUpdatedAt: snapshot.lastUpdatedAt ?? null,
         hasCustomData,
         storageWarning,
         editorOpen,
@@ -482,6 +618,13 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
         addProject,
         updateProject,
         deleteProject,
+        addEducation,
+        updateEducation,
+        deleteEducation,
+        addCertificate,
+        updateCertificate,
+        deleteCertificate,
+        updateContact,
         resetAllData,
         exportBackupJson,
         importBackupJson,

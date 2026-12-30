@@ -9,7 +9,8 @@ import {
   Trophy,
   X,
 } from 'lucide-react';
-import { CERTIFICATES, CertificateItem } from '../data/portfolio';
+import { CertificateItem } from '../data/portfolio';
+import { usePortfolio } from '../context/PortfolioContext';
 import { AnimatedSectionHeading } from './AnimatedHeading';
 import { SafeImage } from './SafeImage';
 
@@ -25,13 +26,14 @@ const FILTER_OPTIONS: { key: CertFilter; label: string }[] = [
 ];
 
 export function CertificatesSection() {
+  const { certificates } = usePortfolio();
   const [filter, setFilter] = useState<CertFilter>('all');
   const [selected, setSelected] = useState<CertificateItem | null>(null);
 
   const visibleCertificates =
     filter === 'all'
-      ? CERTIFICATES
-      : CERTIFICATES.filter((c) => c.category === filter);
+      ? certificates
+      : certificates.filter((c) => c.category === filter);
 
   useEffect(() => {
     if (!selected) return;
@@ -76,8 +78,8 @@ export function CertificatesSection() {
             const active = filter === opt.key;
             const count =
               opt.key === 'all'
-                ? CERTIFICATES.length
-                : CERTIFICATES.filter((c) => c.category === opt.key).length;
+                ? certificates.length
+                : certificates.filter((c) => c.category === opt.key).length;
 
             return (
               <button

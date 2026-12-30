@@ -7,8 +7,10 @@ import {
   Download,
   Eye,
   EyeOff,
+  FileText,
   FolderGit2,
   ImagePlus,
+  Layers,
   Lock,
   Pencil,
   Plus,
@@ -27,6 +29,7 @@ import {
 } from '../data/portfolio';
 import { EditorTab, usePortfolio } from '../context/PortfolioContext';
 import { playSoftSwingTick } from '../utils/cuteSounds';
+import { EditorMoreTab } from './EditorMoreTab';
 
 const EXPERIENCE_ICON_OPTIONS: { value: ExperienceItem['icon']; label: string }[] = [
   { value: 'mic', label: 'MC / Speaker' },
@@ -46,8 +49,9 @@ const DEFAULT_PROJECT_IMAGE =
 const TABS: { key: EditorTab; label: string; icon: typeof User }[] = [
   { key: 'profile', label: 'Profil', icon: User },
   { key: 'skills', label: 'Skills', icon: Sparkles },
-  { key: 'experience', label: 'Experience', icon: Briefcase },
-  { key: 'projects', label: 'Projects', icon: FolderGit2 },
+  { key: 'experience', label: 'Exp', icon: Briefcase },
+  { key: 'projects', label: 'Proyek', icon: FolderGit2 },
+  { key: 'more', label: 'Lainnya', icon: Layers },
 ];
 
 const INPUT_CLASS =
@@ -116,6 +120,7 @@ function ProfileTab({ onToast }: { onToast: (msg: string) => void }) {
   const [about1, setAbout1] = useState(profile.aboutParagraphs[1]);
   const [about2, setAbout2] = useState(profile.aboutParagraphs[2]);
   const [portraitPreview, setPortraitPreview] = useState(profile.defaultPortrait);
+  const [cvPortraitPreview, setCvPortraitPreview] = useState(profile.cvPortrait);
   const [coverPreview, setCoverPreview] = useState(profile.coverImage);
   const [imgError, setImgError] = useState<string | null>(null);
 
@@ -131,12 +136,13 @@ function ProfileTab({ onToast }: { onToast: (msg: string) => void }) {
     setAbout1(profile.aboutParagraphs[1]);
     setAbout2(profile.aboutParagraphs[2]);
     setPortraitPreview(profile.defaultPortrait);
+    setCvPortraitPreview(profile.cvPortrait);
     setCoverPreview(profile.coverImage);
   }, [profile]);
 
   const handleImagePick = (
     event: ChangeEvent<HTMLInputElement>,
-    kind: 'portrait' | 'cover'
+    kind: 'portrait' | 'cover' | 'cv'
   ) => {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -149,6 +155,10 @@ function ProfileTab({ onToast }: { onToast: (msg: string) => void }) {
           setPortraitPreview(dataUrl);
           updateProfile({ defaultPortrait: dataUrl });
           onToast('Foto profil diperbarui');
+        } else if (kind === 'cv') {
+          setCvPortraitPreview(dataUrl);
+          updateProfile({ cvPortrait: dataUrl });
+          onToast('Foto CV diperbarui');
         } else {
           setCoverPreview(dataUrl);
           updateProfile({ coverImage: dataUrl });
@@ -182,8 +192,8 @@ function ProfileTab({ onToast }: { onToast: (msg: string) => void }) {
   return (
     <form onSubmit={handleSave} className="space-y-5">
       {/* Photo upload cards */}
-      <div className="grid grid-cols-2 gap-3">
-        <div className="rounded-2xl border border-white/10 bg-[#151D30]/70 p-3">
+      <div className="grid grid-cols-3 gap-2.5">
+        <div className="rounded-2xl border border-white/10 bg-[#151D30]/70 p-2.5">
           <div className="aspect-[4/3] w-full overflow-hidden rounded-xl bg-[#080B14]">
             <img
               src={portraitPreview}
@@ -193,10 +203,10 @@ function ProfileTab({ onToast }: { onToast: (msg: string) => void }) {
           </div>
           <label
             htmlFor="editor-portrait-upload"
-            className="mt-2.5 flex min-h-[36px] cursor-pointer items-center justify-center gap-1.5 rounded-full border border-white/14 bg-[#080B14]/80 px-3 text-xs font-medium text-[#F5F7FF] transition-colors hover:border-[#00C2FF]/60"
+            className="mt-2 flex min-h-[34px] cursor-pointer items-center justify-center gap-1 rounded-full border border-white/14 bg-[#080B14]/80 px-2 text-[11px] font-medium text-[#F5F7FF] transition-colors hover:border-[#00C2FF]/60"
           >
-            <ImagePlus className="h-3.5 w-3.5 text-[#00C2FF]" />
-            <span>Foto Wajah</span>
+            <ImagePlus className="h-3 w-3 shrink-0 text-[#00C2FF]" />
+            <span className="truncate">Profil</span>
           </label>
           <input
             id="editor-portrait-upload"
@@ -207,7 +217,31 @@ function ProfileTab({ onToast }: { onToast: (msg: string) => void }) {
           />
         </div>
 
-        <div className="rounded-2xl border border-white/10 bg-[#151D30]/70 p-3">
+        <div className="rounded-2xl border border-white/10 bg-[#151D30]/70 p-2.5">
+          <div className="aspect-[4/3] w-full overflow-hidden rounded-xl bg-[#080B14]">
+            <img
+              src={cvPortraitPreview}
+              alt="Preview foto CV"
+              className="h-full w-full object-cover object-top"
+            />
+          </div>
+          <label
+            htmlFor="editor-cv-upload"
+            className="mt-2 flex min-h-[34px] cursor-pointer items-center justify-center gap-1 rounded-full border border-white/14 bg-[#080B14]/80 px-2 text-[11px] font-medium text-[#F5F7FF] transition-colors hover:border-[#00C2FF]/60"
+          >
+            <ImagePlus className="h-3 w-3 shrink-0 text-[#00C2FF]" />
+            <span className="truncate">Foto CV</span>
+          </label>
+          <input
+            id="editor-cv-upload"
+            type="file"
+            accept="image/*"
+            onChange={(e) => handleImagePick(e, 'cv')}
+            className="sr-only"
+          />
+        </div>
+
+        <div className="rounded-2xl border border-white/10 bg-[#151D30]/70 p-2.5">
           <div className="aspect-[4/3] w-full overflow-hidden rounded-xl bg-[#080B14]">
             <img
               src={coverPreview}
@@ -217,10 +251,10 @@ function ProfileTab({ onToast }: { onToast: (msg: string) => void }) {
           </div>
           <label
             htmlFor="editor-cover-upload"
-            className="mt-2.5 flex min-h-[36px] cursor-pointer items-center justify-center gap-1.5 rounded-full border border-white/14 bg-[#080B14]/80 px-3 text-xs font-medium text-[#F5F7FF] transition-colors hover:border-[#00C2FF]/60"
+            className="mt-2 flex min-h-[34px] cursor-pointer items-center justify-center gap-1 rounded-full border border-white/14 bg-[#080B14]/80 px-2 text-[11px] font-medium text-[#F5F7FF] transition-colors hover:border-[#00C2FF]/60"
           >
-            <ImagePlus className="h-3.5 w-3.5 text-[#4263FF]" />
-            <span>Foto Cover</span>
+            <ImagePlus className="h-3 w-3 shrink-0 text-[#4263FF]" />
+            <span className="truncate">Cover</span>
           </label>
           <input
             id="editor-cover-upload"
@@ -1502,7 +1536,11 @@ function PinLockGate({ onUnlocked }: { onUnlocked: () => void }) {
   );
 }
 
-export function PortfolioEditorDrawer() {
+export function PortfolioEditorDrawer({
+  onOpenResume,
+}: {
+  onOpenResume?: () => void;
+}) {
   const {
     editorOpen,
     editorTab,
@@ -1643,15 +1681,29 @@ export function PortfolioEditorDrawer() {
               <PinLockGate onUnlocked={() => showToast('PIN benar! Mode edit terbuka')} />
             ) : (
               <>
-                {/* Backup & Reset toolbar */}
+                {/* Backup, CV preview & Reset toolbar */}
                 <div className="flex flex-wrap items-center gap-2 border-b border-white/8 px-6 py-3">
+                  {onOpenResume && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        closeEditor();
+                        onOpenResume();
+                      }}
+                      className="inline-flex min-h-[32px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#4263FF] px-3 text-[11px] font-semibold text-[#F5F7FF] transition-colors hover:bg-[#5271FF]"
+                    >
+                      <FileText className="h-3.5 w-3.5" />
+                      <span>Lihat CV</span>
+                    </button>
+                  )}
+
                   <button
                     type="button"
                     onClick={handleExport}
                     className="inline-flex min-h-[32px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/12 bg-[#151D30]/80 px-3 text-[11px] font-medium text-[#DCE4FF] transition-colors hover:border-[#00C2FF]/50"
                   >
                     <Download className="h-3.5 w-3.5 text-[#00C2FF]" />
-                    <span>Ekspor JSON</span>
+                    <span>Ekspor</span>
                   </button>
 
                   <button
@@ -1660,7 +1712,7 @@ export function PortfolioEditorDrawer() {
                     className="inline-flex min-h-[32px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/12 bg-[#151D30]/80 px-3 text-[11px] font-medium text-[#DCE4FF] transition-colors hover:border-[#00C2FF]/50"
                   >
                     <Upload className="h-3.5 w-3.5 text-[#4263FF]" />
-                    <span>Impor JSON</span>
+                    <span>Impor</span>
                   </button>
                   <input
                     ref={importInputRef}
@@ -1709,7 +1761,7 @@ export function PortfolioEditorDrawer() {
                 <div
                   role="tablist"
                   aria-label="Menu kelola portfolio"
-                  className="grid grid-cols-4 gap-1.5 border-b border-white/8 px-6 py-3"
+                  className="grid grid-cols-5 gap-1 border-b border-white/8 px-5 py-3"
                 >
                   {TABS.map((tab) => {
                     const Icon = tab.icon;
@@ -1749,6 +1801,7 @@ export function PortfolioEditorDrawer() {
                   {editorTab === 'skills' && <SkillsTab onToast={showToast} />}
                   {editorTab === 'experience' && <ExperienceTab onToast={showToast} />}
                   {editorTab === 'projects' && <ProjectsTab onToast={showToast} />}
+                  {editorTab === 'more' && <EditorMoreTab onToast={showToast} />}
                 </div>
               </>
             )}

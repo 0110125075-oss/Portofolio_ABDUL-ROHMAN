@@ -11,7 +11,8 @@ import {
   MessageCircle,
   Send,
 } from 'lucide-react';
-import { CONTACT_INFO, ContactInfoItem } from '../data/portfolio';
+import { ContactInfoItem } from '../data/portfolio';
+import { usePortfolio } from '../context/PortfolioContext';
 import { AnimatedSectionHeading } from './AnimatedHeading';
 
 interface FormState {
@@ -55,6 +56,7 @@ async function submitContactMessage(payload: FormState): Promise<{ ok: boolean }
 }
 
 export function ContactSection() {
+  const { contacts } = usePortfolio();
   const [form, setForm] = useState<FormState>({
     name: '',
     email: '',
@@ -147,7 +149,7 @@ export function ContactSection() {
 
             {/* Contact directory */}
             <div className="mt-10 divide-y divide-white/8 border-t border-b border-white/8">
-              {CONTACT_INFO.map((item) => (
+              {contacts.map((item) => (
                 <div
                   key={item.id}
                   className="flex items-center justify-between gap-4 py-4"

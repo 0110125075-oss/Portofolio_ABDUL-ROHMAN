@@ -8,7 +8,8 @@ import {
   useTransform,
 } from 'framer-motion';
 import { GraduationCap } from 'lucide-react';
-import { EDUCATION, EducationItem } from '../data/portfolio';
+import { EducationItem } from '../data/portfolio';
+import { usePortfolio } from '../context/PortfolioContext';
 import { AnimatedSectionHeading } from './AnimatedHeading';
 
 /**
@@ -38,7 +39,10 @@ const BRANCH_FRACTURES = [
   { d: 'M 54 888 L 28 906 L 12 898', threshold: 0.9 },
 ];
 
-const THRESHOLDS = [0.12, 0.38, 0.64, 0.88];
+function getThreshold(index: number, total: number): number {
+  if (total <= 1) return 0.5;
+  return 0.12 + (index / (total - 1)) * 0.76;
+}
 
 interface TectonicBranchProps {
   d: string;
@@ -96,6 +100,7 @@ function TectonicBranch({
 interface QuakeEducationCardProps {
   item: EducationItem;
   index: number;
+  total: number;
   progress: MotionValue<number>;
   prefersReduced: boolean;
 }
@@ -103,10 +108,11 @@ interface QuakeEducationCardProps {
 function QuakeEducationCard({
   item,
   index,
+  total,
   progress,
   prefersReduced,
 }: QuakeEducationCardProps) {
-  const threshold = THRESHOLDS[index] ?? 0.5;
+  const threshold = getThreshold(index, total);
   const isLeft = index % 2 === 0;
 
   const glowOpacity = useTransform(
@@ -230,6 +236,7 @@ function QuakeEducationCard({
 }
 
 export function EducationSection() {
+  const { education } = usePortfolio();
   const crackRef = useRef<HTMLDivElement>(null);
   const prefersReduced = useReducedMotion();
 
@@ -386,11 +393,12 @@ export function EducationSection() {
 
           {/* Education cards aligned along the fault line */}
           <ol className="relative space-y-12 md:space-y-16">
-            {EDUCATION.map((item, idx) => (
+            {education.map((item, idx) => (
               <QuakeEducationCard
                 key={item.id}
                 item={item}
                 index={idx}
+                total={education.length}
                 progress={smoothProgress}
                 prefersReduced={Boolean(prefersReduced)}
               />

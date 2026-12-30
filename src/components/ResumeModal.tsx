@@ -1,27 +1,35 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
+  ExternalLink,
   FileText,
   Github,
   Globe,
   Instagram,
   Linkedin,
+  Lock,
   Mail,
   MapPin,
   Phone,
   Printer,
+  RefreshCw,
   X,
 } from 'lucide-react';
 import {
-  CERTIFICATES,
-  CONTACT_INFO,
-  EDUCATION,
+  CERTIFICATES as DEFAULT_CERTIFICATES,
+  EDUCATION as DEFAULT_EDUCATION,
+  EXPERIENCES as DEFAULT_EXPERIENCES,
+  INITIAL_SKILLS as DEFAULT_SKILLS,
+  PROFILE as DEFAULT_PROFILE_DATA,
   SKILL_CATEGORIES,
 } from '../data/portfolio';
 import { usePortfolio } from '../context/PortfolioContext';
 
-const CV_PORTRAIT_PATH = '/assets/cv_portrait.jpg';
+const DEFAULT_EDU_BY_ID = new Map(DEFAULT_EDUCATION.map((item) => [item.id, item]));
+const DEFAULT_EXP_BY_ID = new Map(DEFAULT_EXPERIENCES.map((item) => [item.id, item]));
+const DEFAULT_CERT_BY_ID = new Map(DEFAULT_CERTIFICATES.map((item) => [item.id, item]));
+const DEFAULT_SKILL_BY_ID = new Map(DEFAULT_SKILLS.map((item) => [item.id, item]));
 
 const EN_EDUCATION_MAP: Record<
   string,
@@ -110,36 +118,47 @@ const EN_EXPERIENCE_MAP: Record<
   },
 };
 
-const EN_CERTIFICATE_TITLE_MAP: Record<string, { title: string; note: string }> = {
+const EN_CERTIFICATE_TITLE_MAP: Record<string, { title: string }> = {
   'cert-mtq-juara1': {
     title: '1st Place Winner — Musabaqah Tilawatil Qur’an (MTQ)',
-    note: 'Festival Champion · Muslim Scholar Festival 2026',
   },
   'cert-bizcourse-po': {
     title: 'Bizcourse: “Perfume Era: Spill the Problems, Spray the Solutions!”',
-    note: 'Project Officer · Certificate of Appreciation',
   },
   'cert-peraq-batch1': {
     title: 'PERAQ: Pegang Erat Qur’anmu Batch 1',
-    note: 'Volunteer & Organizing Committee Chair',
   },
   'cert-bem-mengabdi': {
     title: 'BEM Mengabdi 2026–2027',
-    note: 'Community Service Contribution Certificate',
   },
   'cert-biztrip': {
     title: 'BizTrip: Exploring Snack Industry',
-    note: 'Organizing Committee · Industrial Visit (PT Indofood)',
   },
   'cert-sekolah-mentor': {
     title: 'Student Mentor Academy (Sekolah Mentor)',
-    note: 'Leadership & Mentoring Participation Award',
   },
   'cert-webinar-excel': {
     title: 'Microsoft Excel Webinar: “Fast Track Paham Excel”',
-    note: 'Covered Functions, PivotTable, and PowerQuery',
   },
 };
+
+function isSafeExternalUrl(url: string): boolean {
+  return /^https?:\/\//i.test(url.trim());
+}
+
+function formatSyncTime(iso: string | null, isEn: boolean): string {
+  if (!iso) return isEn ? 'Synced live' : 'Tersinkron otomatis';
+  try {
+    const dt = new Date(iso);
+    const time = dt.toLocaleTimeString(isEn ? 'en-GB' : 'id-ID', {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    return isEn ? `Auto-synced · ${time}` : `Auto-sync · ${time}`;
+  } catch {
+    return isEn ? 'Synced live' : 'Tersinkron otomatis';
+  }
+}
 
 interface ResumeModalProps {
   open: boolean;
@@ -147,9 +166,21 @@ interface ResumeModalProps {
 }
 
 export function ResumeModal({ open, onClose }: ResumeModalProps) {
-  const { profile, skills, experiences, projects } = usePortfolio();
+  const {
+    profile,
+    skills,
+    experiences,
+    projects,
+    education,
+    certificates,
+    contacts,
+    lastUpdatedAt,
+    openEditor,
+  } = usePortfolio();
+
   const [lang, setLang] = useState<'en' | 'id'>('en');
   const [template, setTemplate] = useState<'modern' | 'ats'>('modern');
+  const [photoSource, setPhotoSource] = useState<'cv' | 'profile'>('cv');
 
   useEffect(() => {
     if (!open) return;
@@ -167,18 +198,136 @@ export function ResumeModal({ open, onClose }: ResumeModalProps) {
     };
   }, [open, onClose]);
 
-  const emailItem = CONTACT_INFO.find((c) => c.id === 'email');
-  const waItem = CONTACT_INFO.find((c) => c.id === 'whatsapp');
-  const liItem = CONTACT_INFO.find((c) => c.id === 'linkedin');
-  const ghItem = CONTACT_INFO.find((c) => c.id === 'github');
-  const igItem = CONTACT_INFO.find((c) => c.id === 'instagram');
-
   const isEn = lang === 'en';
   const isModern = template === 'modern';
 
-  const summaryText = isEn
-    ? `Information Systems undergraduate at STT Terpadu Nurul Fikri (Jakarta, Indonesia) combining intermediate web development (vibe coding), UI/UX & visual design, and intermediate data analysis using Microsoft Excel (Functions, PivotTable, PowerQuery) alongside OrangeHRM web administration. Experienced in event leadership, public speaking (MC), and cross-functional team coordination across campus and community organizations.`
-    : `Mahasiswa S1 Sistem Informasi di STT Terpadu Nurul Fikri (Jakarta, Indonesia) dengan fokus pada vibe coding & pengembangan web tingkat menengah, desain UI/UX & kreatif tingkat menengah, analisis data Microsoft Excel tingkat menengah (Function, PivotTable, PowerQuery), serta pengoperasian web OrangeHRM. Berpengalaman memimpin organisasi, proyek acara, dan public speaking (MC) di lingkungan kampus maupun luar kampus.`;
+  const emailItem = contacts.find((c) => c.id === 'email');
+  const waItem = contacts.find((c) => c.id === 'whatsapp');
+  const liItem = contacts.find((c) => c.id === 'linkedin');
+  const ghItem = contacts.find((c) => c.id === 'github');
+  const igItem = contacts.find((c) => c.id === 'instagram');
+
+  const displayLocation = useMemo(() => {
+    const cleaned = profile.location.replace(/^Based in\s+/i, '').trim();
+    if (cleaned) return cleaned;
+    return isEn ? 'Jakarta, Indonesia' : 'Jakarta, Indonesia';
+  }, [profile.location, isEn]);
+
+  const displaySubtitle = useMemo(() => {
+    const isDefaultRole = profile.roleLine === DEFAULT_PROFILE_DATA.roleLine;
+    const isDefaultFocus = profile.focusLine === DEFAULT_PROFILE_DATA.focusLine;
+
+    const rolePart =
+      !isEn && isDefaultRole
+        ? 'Mahasiswa S1 Sistem Informasi'
+        : profile.roleLine || (isEn ? 'Information Systems Student' : 'Mahasiswa S1 Sistem Informasi');
+
+    const focusPart =
+      isDefaultFocus
+        ? isEn
+          ? 'Web, Data & Creative'
+          : 'Web, Data & Kreatif'
+        : profile.focusLine;
+
+    return [rolePart, focusPart].filter(Boolean).join(' · ');
+  }, [profile.roleLine, profile.focusLine, isEn]);
+
+  // Dynamically synthesized summary that updates automatically whenever profile, skills,
+  // education, experiences, projects, or certificates change in the portfolio.
+  const summaryText = useMemo(() => {
+    const primaryEdu = education[0];
+    const eduInstitution = primaryEdu?.institution || 'STT Terpadu Nurul Fikri';
+    const isDefaultEdu =
+      primaryEdu &&
+      DEFAULT_EDU_BY_ID.get(primaryEdu.id)?.program === primaryEdu.program;
+    const eduProgram = primaryEdu?.program
+      ? isEn && isDefaultEdu
+        ? EN_EDUCATION_MAP[primaryEdu.id]?.program ?? primaryEdu.program
+        : primaryEdu.program
+      : '';
+
+    const customRoleChanged = profile.roleLine !== DEFAULT_PROFILE_DATA.roleLine;
+    const techSkills = skills.filter((s) => s.category === 'technical').map((s) => s.name);
+    const designSkills = skills.filter((s) => s.category === 'design').map((s) => s.name);
+    const dataSkills = skills.filter((s) => s.category === 'data').map((s) => s.name);
+
+    const skillSnippets: string[] = [];
+    if (techSkills.length > 0) {
+      const sample = techSkills.slice(-2).reverse();
+      const firstFew = techSkills.slice(0, 3);
+      const list = Array.from(new Set([...firstFew, ...sample])).slice(0, 4).join(', ');
+      skillSnippets.push(
+        isEn
+          ? `web development & vibe coding (${list})`
+          : `vibe coding & pengembangan web (${list})`
+      );
+    }
+    if (designSkills.length > 0) {
+      const list = designSkills.slice(0, 3).join(', ');
+      skillSnippets.push(isEn ? `design (${list})` : `desain (${list})`);
+    }
+    if (dataSkills.length > 0) {
+      const list = dataSkills.slice(0, 4).join(', ');
+      skillSnippets.push(
+        isEn ? `data analysis & HR tools (${list})` : `analisis data & HR tools (${list})`
+      );
+    }
+
+    const topRoles = experiences
+      .slice(0, 3)
+      .map((exp) => {
+        const def = DEFAULT_EXP_BY_ID.get(exp.id);
+        const untouched = def && exp.role === def.role;
+        return isEn && untouched
+          ? EN_EXPERIENCE_MAP[exp.id]?.role ?? exp.role
+          : exp.role;
+      })
+      .filter(Boolean);
+
+    const roleHeadline = customRoleChanged
+      ? profile.roleLine
+      : eduProgram
+      ? `${eduProgram}${isEn ? ' student at ' : ' di '}${eduInstitution}`
+      : isEn
+      ? `Information Systems student at ${eduInstitution}`
+      : `Mahasiswa S1 Sistem Informasi di ${eduInstitution}`;
+
+    if (isEn) {
+      const skillsClause =
+        skillSnippets.length > 0
+          ? ` specializing in ${skillSnippets.join(', ')}`
+          : '';
+      const expClause =
+        topRoles.length > 0
+          ? ` Proven track record across ${experiences.length} experience role${
+              experiences.length === 1 ? '' : 's'
+            } including ${topRoles.join(', ')}.`
+          : '';
+      const outputClause =
+        projects.length > 0 || certificates.length > 0
+          ? ` Delivered ${projects.length} portfolio project${
+              projects.length === 1 ? '' : 's'
+            } and earned ${certificates.length} certification${
+              certificates.length === 1 ? '' : 's'
+            } / award${certificates.length === 1 ? '' : 's'}.`
+          : '';
+      return `${roleHeadline} (${displayLocation})${skillsClause}.${expClause}${outputClause}`.trim();
+    }
+
+    const skillsClause =
+      skillSnippets.length > 0
+        ? ` dengan fokus pada ${skillSnippets.join(', ')}`
+        : '';
+    const expClause =
+      topRoles.length > 0
+        ? ` Berpengalaman pada ${experiences.length} peran organisasi & kegiatan termasuk ${topRoles.join(', ')}.`
+        : '';
+    const outputClause =
+      projects.length > 0 || certificates.length > 0
+        ? ` Telah mendokumentasikan ${projects.length} proyek dan meraih ${certificates.length} sertifikat/penghargaan.`
+        : '';
+    return `${roleHeadline} (${displayLocation})${skillsClause}.${expClause}${outputClause}`.trim();
+  }, [profile.roleLine, displayLocation, education, skills, experiences, projects, certificates, isEn]);
 
   const labels = {
     summary: isEn ? 'Professional Summary' : 'Ringkasan Profil',
@@ -188,10 +337,7 @@ export function ResumeModal({ open, onClose }: ResumeModalProps) {
     skills: isEn ? 'Core Skills' : 'Keahlian',
     certificates: isEn ? 'Certifications & Awards' : 'Sertifikasi & Penghargaan',
     languages: isEn ? 'Languages' : 'Bahasa',
-    subtitle: isEn
-      ? 'Information Systems Student · Web, Data & Creative'
-      : 'Mahasiswa S1 Sistem Informasi · Web, Data & Kreatif',
-    location: isEn ? 'Pluit, North Jakarta, Indonesia' : 'Pluit, Jakarta Utara, Indonesia',
+    location: displayLocation,
   };
 
   const categoryDisplayName = (key: string, defaultLabel: string) => {
@@ -212,12 +358,45 @@ export function ResumeModal({ open, onClose }: ResumeModalProps) {
     }
   };
 
+  const formatSkillForCv = (skill: (typeof skills)[number]): string => {
+    const def = DEFAULT_SKILL_BY_ID.get(skill.id);
+    const descUntouched = def && skill.description === def.description;
+    const levelSuffix =
+      typeof skill.level === 'number' ? ` [${skill.level}%]` : '';
+
+    if (skill.id === 'excel' && descUntouched) {
+      return isEn
+        ? `Microsoft Excel (Intermediate: Functions, PivotTable, PowerQuery)${levelSuffix}`
+        : `Microsoft Excel (Tingkat Menengah: Function, PivotTable, PowerQuery)${levelSuffix}`;
+    }
+    if (skill.id === 'orangehrm' && descUntouched) {
+      return isEn
+        ? `OrangeHRM (Web HR Administration)${levelSuffix}`
+        : `OrangeHRM (Pengoperasian Web HR)${levelSuffix}`;
+    }
+
+    // For newly added or customized skills, show level and optional concise description if user wrote one.
+    if (!def && skill.description && skill.description !== 'Keahlian dalam pengembangan dan kolaborasi.') {
+      return `${skill.name}${levelSuffix} (${skill.description.replace(/\.$/, '')})`;
+    }
+
+    return `${skill.name}${levelSuffix}`;
+  };
+
+  const activeCvPhoto =
+    photoSource === 'profile' ? profile.defaultPortrait : profile.cvPortrait;
+
+  const iconColor = isModern ? 'text-[#1D4ED8]' : 'text-[#334155]';
+  const accentTextColor = isModern ? 'text-[#1D4ED8]' : 'text-[#334155]';
+
   const handlePrint = () => {
     window.print();
   };
 
-  const iconColor = isModern ? 'text-[#1D4ED8]' : 'text-[#334155]';
-  const accentTextColor = isModern ? 'text-[#1D4ED8]' : 'text-[#334155]';
+  const handleJumpToEditor = () => {
+    onClose();
+    openEditor('skills');
+  };
 
   const modalContent = (
     <AnimatePresence>
@@ -233,101 +412,157 @@ export function ResumeModal({ open, onClose }: ResumeModalProps) {
           {/* Floating modal control bar (hidden on print) */}
           <div
             onClick={(e) => e.stopPropagation()}
-            className="cv-no-print sticky top-0 z-20 mb-4 flex w-full max-w-[820px] flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/14 bg-[#0B101D]/92 px-4 py-3 shadow-2xl backdrop-blur-xl"
+            className="cv-no-print sticky top-0 z-20 mb-4 w-full max-w-[820px] rounded-2xl border border-white/14 bg-[#0B101D]/94 px-4 py-3 shadow-2xl backdrop-blur-xl"
           >
-            <div className="flex items-center gap-2.5">
-              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#4263FF]/20 text-[#00C2FF]">
-                <FileText className="h-4 w-4" />
-              </span>
-              <div>
-                <p className="font-display text-sm font-bold text-[#F5F7FF]">
-                  Curriculum Vitae
-                </p>
-                <p className="text-[11px] text-[#A1A9BA]">
-                  {isEn ? 'International Standard · A4' : 'Standar Profesional · A4'}
-                </p>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#4263FF]/20 text-[#00C2FF]">
+                  <FileText className="h-4 w-4" />
+                </span>
+                <div>
+                  <p className="font-display text-sm font-bold text-[#F5F7FF]">
+                    Curriculum Vitae
+                  </p>
+                  <p className="text-[11px] text-[#A1A9BA]">
+                    {isEn ? 'International Standard · A4' : 'Standar Profesional · A4'}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {/* Language Switch */}
+                <div
+                  role="group"
+                  aria-label="Pilih bahasa CV"
+                  className="inline-flex items-center rounded-full border border-white/12 bg-[#151D30] p-0.5 text-[11px] font-semibold"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setLang('en')}
+                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 transition-colors ${
+                      lang === 'en'
+                        ? 'bg-[#4263FF] text-[#F5F7FF]'
+                        : 'text-[#A1A9BA] hover:text-[#F5F7FF]'
+                    }`}
+                  >
+                    <Globe className="h-3 w-3" />
+                    <span>EN</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLang('id')}
+                    className={`rounded-full px-2.5 py-1 transition-colors ${
+                      lang === 'id'
+                        ? 'bg-[#4263FF] text-[#F5F7FF]'
+                        : 'text-[#A1A9BA] hover:text-[#F5F7FF]'
+                    }`}
+                  >
+                    ID
+                  </button>
+                </div>
+
+                {/* Template Switch */}
+                <div
+                  role="group"
+                  aria-label="Pilih format CV"
+                  className="inline-flex items-center rounded-full border border-white/12 bg-[#151D30] p-0.5 text-[11px] font-semibold"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setTemplate('modern')}
+                    className={`rounded-full px-2.5 py-1 whitespace-nowrap transition-colors ${
+                      template === 'modern'
+                        ? 'bg-[#00C2FF] text-[#080B14]'
+                        : 'text-[#A1A9BA] hover:text-[#F5F7FF]'
+                    }`}
+                  >
+                    Modern (Foto)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTemplate('ats')}
+                    className={`rounded-full px-2.5 py-1 whitespace-nowrap transition-colors ${
+                      template === 'ats'
+                        ? 'bg-[#00C2FF] text-[#080B14]'
+                        : 'text-[#A1A9BA] hover:text-[#F5F7FF]'
+                    }`}
+                  >
+                    ATS Classic
+                  </button>
+                </div>
+
+                {/* Photo Source Toggle (when Modern template is active) */}
+                {isModern && (
+                  <div
+                    role="group"
+                    aria-label="Pilih sumber foto CV"
+                    className="inline-flex items-center rounded-full border border-white/12 bg-[#151D30] p-0.5 text-[11px] font-semibold"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setPhotoSource('cv')}
+                      className={`rounded-full px-2.5 py-1 whitespace-nowrap transition-colors ${
+                        photoSource === 'cv'
+                          ? 'bg-white/18 text-[#F5F7FF]'
+                          : 'text-[#A1A9BA] hover:text-[#F5F7FF]'
+                      }`}
+                    >
+                      Foto CV
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPhotoSource('profile')}
+                      className={`rounded-full px-2.5 py-1 whitespace-nowrap transition-colors ${
+                        photoSource === 'profile'
+                          ? 'bg-white/18 text-[#F5F7FF]'
+                          : 'text-[#A1A9BA] hover:text-[#F5F7FF]'
+                      }`}
+                    >
+                      Foto Profil
+                    </button>
+                  </div>
+                )}
+
+                {/* Print / Save PDF */}
+                <button
+                  type="button"
+                  onClick={handlePrint}
+                  className="inline-flex min-h-[34px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#4263FF] px-4 text-xs font-semibold text-[#F5F7FF] shadow-[0_6px_20px_rgba(66,99,255,0.35)] transition-colors hover:bg-[#5271FF]"
+                >
+                  <Printer className="h-3.5 w-3.5" />
+                  <span>Print / PDF</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label="Tutup tampilan CV"
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/12 bg-[#151D30] text-[#A1A9BA] transition-colors hover:border-[#00C2FF]/60 hover:text-[#F5F7FF]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              {/* Language Switch */}
-              <div
-                role="group"
-                aria-label="Pilih bahasa CV"
-                className="inline-flex items-center rounded-full border border-white/12 bg-[#151D30] p-0.5 text-[11px] font-semibold"
-              >
-                <button
-                  type="button"
-                  onClick={() => setLang('en')}
-                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 transition-colors ${
-                    lang === 'en'
-                      ? 'bg-[#4263FF] text-[#F5F7FF]'
-                      : 'text-[#A1A9BA] hover:text-[#F5F7FF]'
-                  }`}
-                >
-                  <Globe className="h-3 w-3" />
-                  <span>EN</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setLang('id')}
-                  className={`rounded-full px-2.5 py-1 transition-colors ${
-                    lang === 'id'
-                      ? 'bg-[#4263FF] text-[#F5F7FF]'
-                      : 'text-[#A1A9BA] hover:text-[#F5F7FF]'
-                  }`}
-                >
-                  ID
-                </button>
+            {/* Live portfolio auto-sync bar */}
+            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-white/8 pt-2.5 text-[11px] text-[#A1A9BA]">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span className="inline-flex items-center gap-1.5 font-medium text-[#00C2FF]">
+                  <RefreshCw className="h-3 w-3" />
+                  <span>{formatSyncTime(lastUpdatedAt, isEn)}</span>
+                </span>
+                <span className="text-white/20">·</span>
+                <span className="font-mono tabular-nums">
+                  {skills.length} Skills · {experiences.length} Exp · {projects.length} {isEn ? 'Projects' : 'Proyek'} · {education.length} {isEn ? 'Edu' : 'Pend'} · {certificates.length} {isEn ? 'Certs' : 'Sert'}
+                </span>
               </div>
-
-              {/* Template Switch */}
-              <div
-                role="group"
-                aria-label="Pilih format CV"
-                className="inline-flex items-center rounded-full border border-white/12 bg-[#151D30] p-0.5 text-[11px] font-semibold"
-              >
-                <button
-                  type="button"
-                  onClick={() => setTemplate('modern')}
-                  className={`rounded-full px-2.5 py-1 whitespace-nowrap transition-colors ${
-                    template === 'modern'
-                      ? 'bg-[#00C2FF] text-[#080B14]'
-                      : 'text-[#A1A9BA] hover:text-[#F5F7FF]'
-                  }`}
-                >
-                  Modern (Foto)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTemplate('ats')}
-                  className={`rounded-full px-2.5 py-1 whitespace-nowrap transition-colors ${
-                    template === 'ats'
-                      ? 'bg-[#00C2FF] text-[#080B14]'
-                      : 'text-[#A1A9BA] hover:text-[#F5F7FF]'
-                  }`}
-                >
-                  ATS Classic
-                </button>
-              </div>
-
-              {/* Print / Save PDF */}
               <button
                 type="button"
-                onClick={handlePrint}
-                className="inline-flex min-h-[34px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#4263FF] px-4 text-xs font-semibold text-[#F5F7FF] shadow-[0_6px_20px_rgba(66,99,255,0.35)] transition-colors hover:bg-[#5271FF]"
+                onClick={handleJumpToEditor}
+                className="inline-flex items-center gap-1.5 font-semibold text-[#DCE4FF] transition-colors hover:text-[#00C2FF]"
               >
-                <Printer className="h-3.5 w-3.5" />
-                <span>Print / PDF</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="Tutup tampilan CV"
-                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/12 bg-[#151D30] text-[#A1A9BA] transition-colors hover:border-[#00C2FF]/60 hover:text-[#F5F7FF]"
-              >
-                <X className="h-4 w-4" />
+                <Lock className="h-3 w-3 text-[#00C2FF]" />
+                <span>{isEn ? 'Manage CV' : 'Kelola CV'}</span>
               </button>
             </div>
           </div>
@@ -364,7 +599,7 @@ export function ResumeModal({ open, onClose }: ResumeModalProps) {
                     isModern ? 'text-[#1D4ED8]' : 'text-[#334155]'
                   }`}
                 >
-                  {labels.subtitle}
+                  {displaySubtitle}
                 </p>
 
                 {/* Contact row */}
@@ -377,7 +612,7 @@ export function ResumeModal({ open, onClose }: ResumeModalProps) {
                     <MapPin className={`h-3 w-3 shrink-0 ${iconColor}`} />
                     <span>{labels.location}</span>
                   </span>
-                  {emailItem && (
+                  {emailItem?.value && (
                     <a
                       href={emailItem.href}
                       className="inline-flex items-center gap-1 hover:text-[#1D4ED8]"
@@ -386,7 +621,7 @@ export function ResumeModal({ open, onClose }: ResumeModalProps) {
                       <span>{emailItem.value}</span>
                     </a>
                   )}
-                  {waItem && (
+                  {waItem?.value && (
                     <a
                       href={waItem.href}
                       target="_blank"
@@ -394,10 +629,14 @@ export function ResumeModal({ open, onClose }: ResumeModalProps) {
                       className="inline-flex items-center gap-1 hover:text-[#1D4ED8]"
                     >
                       <Phone className={`h-3 w-3 shrink-0 ${iconColor}`} />
-                      <span>+62 {waItem.value.replace(/^0/, '')}</span>
+                      <span>
+                        {waItem.value.startsWith('0')
+                          ? `+62 ${waItem.value.replace(/^0/, '')}`
+                          : waItem.value}
+                      </span>
                     </a>
                   )}
-                  {liItem && (
+                  {liItem?.value && (
                     <a
                       href={liItem.href}
                       target="_blank"
@@ -408,7 +647,7 @@ export function ResumeModal({ open, onClose }: ResumeModalProps) {
                       <span>{liItem.value}</span>
                     </a>
                   )}
-                  {ghItem && (
+                  {ghItem?.value && (
                     <a
                       href={ghItem.href}
                       target="_blank"
@@ -419,7 +658,7 @@ export function ResumeModal({ open, onClose }: ResumeModalProps) {
                       <span>{ghItem.value}</span>
                     </a>
                   )}
-                  {igItem && (
+                  {igItem?.value && (
                     <a
                       href={igItem.href}
                       target="_blank"
@@ -438,7 +677,7 @@ export function ResumeModal({ open, onClose }: ResumeModalProps) {
                 <div className="shrink-0">
                   <div className="h-[116px] w-[96px] overflow-hidden rounded-xl border-2 border-[#E2E8F0] bg-[#E2E8F0] shadow-sm">
                     <img
-                      src={CV_PORTRAIT_PATH}
+                      src={activeCvPhoto}
                       alt={`Foto CV ${profile.name}`}
                       className="h-full w-full object-cover object-top"
                     />
@@ -447,7 +686,7 @@ export function ResumeModal({ open, onClose }: ResumeModalProps) {
               )}
             </header>
 
-            {/* Professional Summary */}
+            {/* Professional Summary (auto-generated live from portfolio data) */}
             <section className="cv-section mt-5">
               <h2
                 className={`font-display text-xs font-bold tracking-[0.14em] uppercase ${
@@ -464,190 +703,249 @@ export function ResumeModal({ open, onClose }: ResumeModalProps) {
             </section>
 
             {/* Education */}
-            <section className="cv-section mt-5">
-              <h2
-                className={`font-display text-xs font-bold tracking-[0.14em] uppercase ${
-                  isModern
-                    ? 'border-b border-[#CBD5E1] pb-1 text-[#1E3A8A]'
-                    : 'border-b border-[#0F172A] pb-1 text-[#0F172A]'
-                }`}
-              >
-                {labels.education}
-              </h2>
-              <div className="mt-2.5 space-y-2.5">
-                {EDUCATION.map((edu) => {
-                  const en = isEn ? EN_EDUCATION_MAP[edu.id] : undefined;
-                  return (
-                    <div key={edu.id} className="cv-item">
-                      <div className="flex flex-wrap items-baseline justify-between gap-2">
-                        <h3 className="text-[12.5px] font-bold text-[#0F172A]">
-                          {edu.institution}
-                        </h3>
-                        <span className="font-mono text-[10.5px] font-medium text-[#475569]">
-                          {en?.period ?? edu.period}
-                        </span>
+            {education.length > 0 && (
+              <section className="cv-section mt-5">
+                <h2
+                  className={`font-display text-xs font-bold tracking-[0.14em] uppercase ${
+                    isModern
+                      ? 'border-b border-[#CBD5E1] pb-1 text-[#1E3A8A]'
+                      : 'border-b border-[#0F172A] pb-1 text-[#0F172A]'
+                  }`}
+                >
+                  {labels.education}
+                </h2>
+                <div className="mt-2.5 space-y-2.5">
+                  {education.map((edu) => {
+                    const def = DEFAULT_EDU_BY_ID.get(edu.id);
+                    const en = isEn ? EN_EDUCATION_MAP[edu.id] : undefined;
+                    const period =
+                      en && def && edu.period === def.period ? en.period : edu.period;
+                    const program =
+                      en && def && edu.program === def.program
+                        ? en.program ?? edu.program
+                        : edu.program;
+                    const description =
+                      en && def && edu.description === def.description
+                        ? en.description
+                        : edu.description;
+
+                    return (
+                      <div key={edu.id} className="cv-item">
+                        <div className="flex flex-wrap items-baseline justify-between gap-2">
+                          <h3 className="text-[12.5px] font-bold text-[#0F172A]">
+                            {edu.institution}
+                          </h3>
+                          <span className="font-mono text-[10.5px] font-medium text-[#475569]">
+                            {period}
+                          </span>
+                        </div>
+                        {program && (
+                          <p className={`text-[11.5px] font-semibold ${accentTextColor}`}>
+                            {program}
+                          </p>
+                        )}
+                        {description && (
+                          <p className="mt-0.5 text-[11px] leading-[1.5] text-[#334155]">
+                            {description}
+                          </p>
+                        )}
                       </div>
-                      {(en?.program ?? edu.program) && (
-                        <p className={`text-[11.5px] font-semibold ${accentTextColor}`}>
-                          {en?.program ?? edu.program}
-                        </p>
-                      )}
-                      <p className="mt-0.5 text-[11px] leading-[1.5] text-[#334155]">
-                        {en?.description ?? edu.description}
-                      </p>
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
 
             {/* Core Skills */}
-            <section className="cv-section mt-5">
-              <h2
-                className={`font-display text-xs font-bold tracking-[0.14em] uppercase ${
-                  isModern
-                    ? 'border-b border-[#CBD5E1] pb-1 text-[#1E3A8A]'
-                    : 'border-b border-[#0F172A] pb-1 text-[#0F172A]'
-                }`}
-              >
-                {labels.skills}
-              </h2>
-              <div className="mt-2.5 space-y-1.5 text-[11.5px] leading-[1.5] text-[#1E293B]">
-                {SKILL_CATEGORIES.map((cat) => {
-                  const items = skills.filter((s) => s.category === cat.key);
-                  if (items.length === 0) return null;
-                  return (
-                    <p key={cat.key}>
-                      <span className="font-bold text-[#0F172A]">
-                        {categoryDisplayName(cat.key, cat.label)}:{' '}
-                      </span>
-                      <span>
-                        {items
-                          .map((s) =>
-                            s.id === 'excel'
-                              ? isEn
-                                ? 'Microsoft Excel (Intermediate: Functions, PivotTable, PowerQuery)'
-                                : 'Microsoft Excel (Tingkat Menengah: Function, PivotTable, PowerQuery)'
-                              : s.id === 'orangehrm'
-                              ? isEn
-                                ? 'OrangeHRM (Web HR Administration)'
-                                : 'OrangeHRM (Pengoperasian Web HR)'
-                              : s.name
-                          )
-                          .join(', ')}
-                      </span>
-                    </p>
-                  );
-                })}
-              </div>
-            </section>
+            {skills.length > 0 && (
+              <section className="cv-section mt-5">
+                <h2
+                  className={`font-display text-xs font-bold tracking-[0.14em] uppercase ${
+                    isModern
+                      ? 'border-b border-[#CBD5E1] pb-1 text-[#1E3A8A]'
+                      : 'border-b border-[#0F172A] pb-1 text-[#0F172A]'
+                  }`}
+                >
+                  {labels.skills}
+                </h2>
+                <div className="mt-2.5 space-y-1.5 text-[11.5px] leading-[1.5] text-[#1E293B]">
+                  {SKILL_CATEGORIES.map((cat) => {
+                    const items = skills.filter((s) => s.category === cat.key);
+                    if (items.length === 0) return null;
+                    return (
+                      <p key={cat.key}>
+                        <span className="font-bold text-[#0F172A]">
+                          {categoryDisplayName(cat.key, cat.label)}:{' '}
+                        </span>
+                        <span>{items.map(formatSkillForCv).join(', ')}</span>
+                      </p>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
 
             {/* Leadership & Experience */}
-            <section className="cv-section mt-5">
-              <h2
-                className={`font-display text-xs font-bold tracking-[0.14em] uppercase ${
-                  isModern
-                    ? 'border-b border-[#CBD5E1] pb-1 text-[#1E3A8A]'
-                    : 'border-b border-[#0F172A] pb-1 text-[#0F172A]'
-                }`}
-              >
-                {labels.experience}
-              </h2>
-              <div className="mt-2.5 space-y-3">
-                {experiences.map((exp) => {
-                  const en = isEn ? EN_EXPERIENCE_MAP[exp.id] : undefined;
-                  const periodLabel = isEn
-                    ? exp.period
-                        .replace(/Tahun/gi, 'Year')
-                        .replace(/3 Year/i, '3 Years')
-                    : exp.period;
-                  return (
-                    <div key={exp.id} className="cv-item">
-                      <div className="flex flex-wrap items-baseline justify-between gap-2">
-                        <p className="text-[12px] text-[#0F172A]">
-                          <span className="font-bold">{en?.role ?? exp.role}</span>
-                          <span className="mx-1.5 text-[#94A3B8]">·</span>
-                          <span className={`font-medium ${accentTextColor}`}>
-                            {en?.organization ?? exp.organization}
+            {experiences.length > 0 && (
+              <section className="cv-section mt-5">
+                <h2
+                  className={`font-display text-xs font-bold tracking-[0.14em] uppercase ${
+                    isModern
+                      ? 'border-b border-[#CBD5E1] pb-1 text-[#1E3A8A]'
+                      : 'border-b border-[#0F172A] pb-1 text-[#0F172A]'
+                  }`}
+                >
+                  {labels.experience}
+                </h2>
+                <div className="mt-2.5 space-y-3">
+                  {experiences.map((exp) => {
+                    const def = DEFAULT_EXP_BY_ID.get(exp.id);
+                    const en = isEn ? EN_EXPERIENCE_MAP[exp.id] : undefined;
+                    const role =
+                      en && def && exp.role === def.role
+                        ? en.role ?? exp.role
+                        : exp.role;
+                    const organization =
+                      en && def && exp.organization === def.organization
+                        ? en.organization ?? exp.organization
+                        : exp.organization;
+                    const description =
+                      en && def && exp.description === def.description
+                        ? en.description
+                        : exp.description;
+                    const periodLabel = isEn
+                      ? exp.period
+                          .replace(/Tahun/gi, 'Year')
+                          .replace(/3 Year/i, '3 Years')
+                      : exp.period;
+
+                    return (
+                      <div key={exp.id} className="cv-item">
+                        <div className="flex flex-wrap items-baseline justify-between gap-2">
+                          <p className="text-[12px] text-[#0F172A]">
+                            <span className="font-bold">{role}</span>
+                            <span className="mx-1.5 text-[#94A3B8]">·</span>
+                            <span className={`font-medium ${accentTextColor}`}>
+                              {organization}
+                            </span>
+                          </p>
+                          <span className="font-mono text-[10.5px] text-[#475569]">
+                            {periodLabel}
                           </span>
+                        </div>
+                        <p className="mt-0.5 text-[11px] leading-[1.5] text-[#334155]">
+                          {description}
                         </p>
-                        <span className="font-mono text-[10.5px] text-[#475569]">
-                          {periodLabel}
-                        </span>
                       </div>
-                      <p className="mt-0.5 text-[11px] leading-[1.5] text-[#334155]">
-                        {en?.description ?? exp.description}
-                      </p>
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
 
             {/* Selected Projects */}
-            <section className="cv-section mt-5">
-              <h2
-                className={`font-display text-xs font-bold tracking-[0.14em] uppercase ${
-                  isModern
-                    ? 'border-b border-[#CBD5E1] pb-1 text-[#1E3A8A]'
-                    : 'border-b border-[#0F172A] pb-1 text-[#0F172A]'
-                }`}
-              >
-                {labels.projects}
-              </h2>
-              <div className="mt-2.5 space-y-2.5">
-                {projects.map((proj) => (
-                  <div key={proj.id} className="cv-item">
-                    <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <p className="text-[12px] text-[#0F172A]">
-                        <span className="font-bold">{proj.title}</span>
-                        <span className="mx-1.5 text-[#94A3B8]">·</span>
-                        <span className="text-[11px] text-[#475569]">
-                          {proj.technologies.join(', ')}
-                        </span>
-                      </p>
-                      <span className="font-mono text-[10.5px] text-[#475569]">
-                        {proj.year === 'Editable' ? '2026' : proj.year}
-                      </span>
-                    </div>
-                    <p className="mt-0.5 text-[11px] leading-[1.5] text-[#334155]">
-                      {proj.shortDescription}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </section>
+            {projects.length > 0 && (
+              <section className="cv-section mt-5">
+                <h2
+                  className={`font-display text-xs font-bold tracking-[0.14em] uppercase ${
+                    isModern
+                      ? 'border-b border-[#CBD5E1] pb-1 text-[#1E3A8A]'
+                      : 'border-b border-[#0F172A] pb-1 text-[#0F172A]'
+                  }`}
+                >
+                  {labels.projects}
+                </h2>
+                <div className="mt-2.5 space-y-2.5">
+                  {projects.map((proj) => {
+                    const hasRepo =
+                      isSafeExternalUrl(proj.githubUrl) &&
+                      !proj.githubUrl.includes('github.com/username/');
+                    const hasDemo = isSafeExternalUrl(proj.liveDemoUrl);
+
+                    return (
+                      <div key={proj.id} className="cv-item">
+                        <div className="flex flex-wrap items-baseline justify-between gap-2">
+                          <p className="text-[12px] text-[#0F172A]">
+                            <span className="font-bold">{proj.title}</span>
+                            {proj.technologies.length > 0 && (
+                              <>
+                                <span className="mx-1.5 text-[#94A3B8]">·</span>
+                                <span className="text-[11px] text-[#475569]">
+                                  {proj.technologies.join(', ')}
+                                </span>
+                              </>
+                            )}
+                          </p>
+                          <div className="flex items-center gap-2 font-mono text-[10.5px] text-[#475569]">
+                            {hasRepo && (
+                              <a
+                                href={proj.githubUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className={`inline-flex items-center gap-0.5 hover:underline ${accentTextColor}`}
+                              >
+                                <Github className="h-2.5 w-2.5" />
+                                <span>Code</span>
+                              </a>
+                            )}
+                            {hasDemo && (
+                              <a
+                                href={proj.liveDemoUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className={`inline-flex items-center gap-0.5 hover:underline ${accentTextColor}`}
+                              >
+                                <ExternalLink className="h-2.5 w-2.5" />
+                                <span>Demo</span>
+                              </a>
+                            )}
+                            <span>{proj.year === 'Editable' ? '2026' : proj.year}</span>
+                          </div>
+                        </div>
+                        <p className="mt-0.5 text-[11px] leading-[1.5] text-[#334155]">
+                          {proj.shortDescription}
+                        </p>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
 
             {/* Certifications & Awards */}
-            <section className="cv-section mt-5">
-              <h2
-                className={`font-display text-xs font-bold tracking-[0.14em] uppercase ${
-                  isModern
-                    ? 'border-b border-[#CBD5E1] pb-1 text-[#1E3A8A]'
-                    : 'border-b border-[#0F172A] pb-1 text-[#0F172A]'
-                }`}
-              >
-                {labels.certificates}
-              </h2>
-              <ul className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {CERTIFICATES.map((cert) => {
-                  const en = isEn ? EN_CERTIFICATE_TITLE_MAP[cert.id] : undefined;
-                  return (
-                    <li
-                      key={cert.id}
-                      className="cv-item text-[10.8px] leading-[1.45] text-[#1E293B]"
-                    >
-                      <p className="font-bold text-[#0F172A]">
-                        {en?.title ?? cert.title}
-                      </p>
-                      <p className="text-[#475569]">
-                        {cert.issuer} · {cert.date}
-                      </p>
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
+            {certificates.length > 0 && (
+              <section className="cv-section mt-5">
+                <h2
+                  className={`font-display text-xs font-bold tracking-[0.14em] uppercase ${
+                    isModern
+                      ? 'border-b border-[#CBD5E1] pb-1 text-[#1E3A8A]'
+                      : 'border-b border-[#0F172A] pb-1 text-[#0F172A]'
+                  }`}
+                >
+                  {labels.certificates}
+                </h2>
+                <ul className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {certificates.map((cert) => {
+                    const def = DEFAULT_CERT_BY_ID.get(cert.id);
+                    const en = isEn ? EN_CERTIFICATE_TITLE_MAP[cert.id] : undefined;
+                    const title =
+                      en && def && cert.title === def.title ? en.title : cert.title;
+
+                    return (
+                      <li
+                        key={cert.id}
+                        className="cv-item text-[10.8px] leading-[1.45] text-[#1E293B]"
+                      >
+                        <p className="font-bold text-[#0F172A]">{title}</p>
+                        <p className="text-[#475569]">
+                          {cert.issuer} · {cert.date}
+                        </p>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            )}
 
             {/* Languages */}
             <section className="cv-section mt-5">

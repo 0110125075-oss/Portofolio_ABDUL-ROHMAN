@@ -122,7 +122,7 @@ export default function App() {
           </div>
 
           <EditorLauncherButton />
-          <PortfolioEditorDrawer />
+          <PortfolioEditorDrawer onOpenResume={() => setResumeOpen(true)} />
           <ResumeModal open={resumeOpen} onClose={() => setResumeOpen(false)} />
         </div>
       </PortfolioProvider>
