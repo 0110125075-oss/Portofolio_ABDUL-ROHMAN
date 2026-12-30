@@ -121,3 +121,61 @@
     animation: none;
   }
 }
+
+/* Clean A4 International CV printing */
+@media print {
+  @page {
+    size: A4;
+    margin: 10mm 11mm;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* Hide entire portfolio chrome when printing the portaled CV sheet */
+  body > *:not(.cv-modal-backdrop) {
+    display: none !important;
+  }
+
+  .cv-modal-backdrop {
+    position: static !important;
+    display: block !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: visible !important;
+    backdrop-filter: none !important;
+    opacity: 1 !important;
+  }
+
+  .cv-no-print {
+    display: none !important;
+  }
+
+  .cv-print-sheet {
+    position: static !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    transform: none !important;
+    opacity: 1 !important;
+  }
+
+  .cv-section {
+    break-inside: auto;
+  }
+
+  .cv-item {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

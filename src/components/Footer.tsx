@@ -1,4 +1,4 @@
-import { ArrowUp, Github, Instagram, Linkedin, Mail } from 'lucide-react';
+import { ArrowUp, FileText, Github, Instagram, Linkedin, Mail } from 'lucide-react';
 import { CONTACT_INFO } from '../data/portfolio';
 import { usePortfolio } from '../context/PortfolioContext';
 
@@ -11,7 +11,11 @@ const FOOTER_LINKS = [
   { id: 'contact', label: 'Contact' },
 ];
 
-export function Footer() {
+interface FooterProps {
+  onOpenResume: () => void;
+}
+
+export function Footer({ onOpenResume }: FooterProps) {
   const { profile } = usePortfolio();
   const year = new Date().getFullYear();
 
@@ -37,14 +41,24 @@ export function Footer() {
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => scrollTo('home')}
-            className="inline-flex min-h-[42px] shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-white/12 bg-[#101727] px-5 text-xs font-semibold text-[#F5F7FF] transition-all duration-200 hover:border-[#00C2FF]/50 hover:text-[#00C2FF]"
-          >
-            <span>Back to Top</span>
-            <ArrowUp className="h-3.5 w-3.5" />
-          </button>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={onOpenResume}
+              className="inline-flex min-h-[42px] shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-[#00C2FF]/40 bg-[#00C2FF]/10 px-5 text-xs font-semibold text-[#00C2FF] transition-all duration-200 hover:border-[#00C2FF] hover:bg-[#00C2FF]/18"
+            >
+              <FileText className="h-3.5 w-3.5" />
+              <span>View CV</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollTo('home')}
+              className="inline-flex min-h-[42px] shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-white/12 bg-[#101727] px-5 text-xs font-semibold text-[#F5F7FF] transition-all duration-200 hover:border-[#00C2FF]/50 hover:text-[#00C2FF]"
+            >
+              <span>Back to Top</span>
+              <ArrowUp className="h-3.5 w-3.5" />
+            </button>
+          </div>
         </div>
 
         <div className="mt-10 flex flex-col justify-between gap-6 border-t border-white/8 pt-8 sm:flex-row sm:items-center">

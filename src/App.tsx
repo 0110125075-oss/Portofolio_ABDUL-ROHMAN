@@ -18,6 +18,7 @@ import {
   PortfolioEditorDrawer,
 } from './components/PortfolioEditorDrawer';
 import { ProjectsSection } from './components/ProjectsSection';
+import { ResumeModal } from './components/ResumeModal';
 import { ShootingStarsBackground } from './components/ShootingStarsBackground';
 import { SkillsSection } from './components/SkillsSection';
 import { PortfolioProvider } from './context/PortfolioContext';
@@ -54,6 +55,7 @@ function EditorialRibbon() {
 
 export default function App() {
   const [activeSection, setActiveSection] = useState<string>('home');
+  const [resumeOpen, setResumeOpen] = useState(false);
 
   useEffect(() => {
     const elements = OBSERVED_SECTIONS.map((id) =>
@@ -102,7 +104,7 @@ export default function App() {
 
           <main className="relative z-10">
             <CoverSection />
-            <HeroSection />
+            <HeroSection onOpenResume={() => setResumeOpen(true)} />
             <AboutSection />
             <ArchiveFoldersSection />
             <DrivesSection />
@@ -116,11 +118,12 @@ export default function App() {
           </main>
 
           <div className="relative z-10">
-            <Footer />
+            <Footer onOpenResume={() => setResumeOpen(true)} />
           </div>
 
           <EditorLauncherButton />
           <PortfolioEditorDrawer />
+          <ResumeModal open={resumeOpen} onClose={() => setResumeOpen(false)} />
         </div>
       </PortfolioProvider>
     </MotionConfig>

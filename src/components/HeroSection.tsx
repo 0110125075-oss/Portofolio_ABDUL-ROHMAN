@@ -1,11 +1,15 @@
 import { motion } from 'framer-motion';
-import { ArrowDown, ArrowUpRight } from 'lucide-react';
+import { ArrowDown, ArrowUpRight, FileText } from 'lucide-react';
 import { usePortfolio } from '../context/PortfolioContext';
 import { TopographicBackground } from './TopographicBackground';
 import { KineticHeroName, ScrambleKicker } from './AnimatedHeading';
 import { IdentityRevealCard } from './IdentityRevealCard';
 
-export function HeroSection() {
+interface HeroSectionProps {
+  onOpenResume: () => void;
+}
+
+export function HeroSection({ onOpenResume }: HeroSectionProps) {
   const { profile } = usePortfolio();
   const scrollTo = (id: string) => {
     const el = document.getElementById(id);
@@ -67,6 +71,15 @@ export function HeroSection() {
               >
                 <span>Explore My Work</span>
                 <ArrowUpRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+              </button>
+
+              <button
+                type="button"
+                onClick={onOpenResume}
+                className="inline-flex min-h-[48px] shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-[#00C2FF]/45 bg-[#00C2FF]/10 px-6 py-3 text-sm font-semibold text-[#00C2FF] backdrop-blur-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-[#00C2FF] hover:bg-[#00C2FF]/18"
+              >
+                <FileText className="h-4 w-4" />
+                <span>View CV</span>
               </button>
 
               <button
